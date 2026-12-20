@@ -8,8 +8,18 @@ const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
 function apply(pref: ThemePreference) {
   const dark = pref === 'dark' || (pref === 'system' && darkQuery().matches)
   document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  // Keeps the browser/status bar color in sync with the app background
-  document.querySelector<HTMLMetaElement>('meta[name=theme-color]')?.setAttribute('content', dark ? '#1c1714' : '#fbf5ec')
+  // Keeps the browser/status bar color in sync with the app background.
+  // iOS Safari ignores a changed content attribute until reload, so swap in a fresh <meta> to force a repaint.
+  const meta = document.createElement('meta')
+  meta.name = 'theme-color'
+  meta.content = dark ? '#1c1714' : '#fbf5ec'
+  document.querySelector('meta[name=theme-color]')?.remove()
+  document.head.append(meta)
+  // Safari re-samples the status bar color only on scroll/navigation: nudge the page 1px and back
+  requestAnimationFrame(() => {
+    window.scrollBy(0, 1)
+    requestAnimationFrame(() => window.scrollBy(0, -1))
+  })
 }
 
 /** Theme preference persisted in localStorage; "system" follows the OS setting live. */
