@@ -15,7 +15,14 @@ const publicPrefix = (storage: StorageConfig, bucket: Bucket, userId: string) =>
 export const isOwnUpload = (storage: StorageConfig | null, bucket: Bucket, userId: string, url: string) =>
   !!storage && url.startsWith(publicPrefix(storage, bucket, userId)) && !url.includes('..')
 
-const authHeaders = (storage: StorageConfig) => ({ Authorization: `Bearer ${storage.serviceKey}`, apikey: storage.serviceKey })
+/**
+ * New Supabase secret keys ("sb_secret_…") go only in the apikey header; the gateway turns them into a JWT itself.
+ * Legacy service_role keys are JWTs ("eyJ…") and are also sent as a Bearer token.
+ */
+export const storageAuthHeaders = (serviceKey: string): Record<string, string> =>
+  serviceKey.startsWith('eyJ') ? { apikey: serviceKey, Authorization: `Bearer ${serviceKey}` } : { apikey: serviceKey }
+
+const authHeaders = (storage: StorageConfig) => storageAuthHeaders(storage.serviceKey)
 
 /**
  * The server decides the file path (the user's own folder) and asks Supabase for a one-time signed upload URL.
