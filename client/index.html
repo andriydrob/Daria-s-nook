@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover lets the app draw under the notch; safe-area padding is handled in CSS -->
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Daria's Nook</title>
+    <meta name="description" content="Затишний куточок для читачів: полиці, оцінки, рецензії та друзі-книголюби." />
+
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
+
+    <meta name="theme-color" content="#fbf5ec" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Nook" />
+    <!-- "default" keeps dark status bar text over the cream top bar -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+
+    <!-- Applies the saved/system theme before first paint, so there is no flash of the wrong theme -->
+    <script>
+      (function () {
+        var saved = localStorage.getItem('nook-theme');
+        var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.querySelector('meta[name=theme-color]').content = dark ? '#1c1714' : '#fbf5ec';
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

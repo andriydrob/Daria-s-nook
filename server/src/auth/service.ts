@@ -1,0 +1,137 @@
+import { and, count, eq, gt, isNull, or } from 'drizzle-orm'
+import type { Db } from '../db/client.js'
+import { loginAttempts, refreshTokens, users, type User } from '../db/schema.js'
+import { ApiError } from '../lib/errors.js'
+import type { LoginInput, RegisterInput } from '../shared/schemas.js'
+import type { Me } from '../shared/types.js'
+import { hashPassword, verifyPassword } from './passwords.js'
+import { generateRefreshToken, hashToken, REFRESH_TOKEN_TTL_MS } from './tokens.js'
+
+export const MAX_FAILED_LOGINS = 5
+const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000
+
+/** The only place a DB user becomes an API object: explicit fields, so password_hash can't leak by accident. */
+export const toMe = (u: User): Me => ({
+  id: u.id,
+  email: u.email,
+  username: u.username,
+  displayName: u.displayName,
+  bio: u.bio,
+  avatarUrl: u.avatarUrl,
+  createdAt: u.createdAt.toISOString(),
+})
+
+const isUniqueViolation = (err: unknown): boolean => {
+  if (typeof err !== 'object' || err === null) return false
+  // postgres error code 23505; Drizzle wraps driver errors, so also look at .cause
+  return ('code' in err && err.code === '23505') || ('cause' in err && isUniqueViolation(err.cause))
+}
+
+export async function register(db: Db, input: RegisterInput): Promise<User> {
+  const taken = await db
+    .select({ email: users.email, username: users.username })
+    .from(users)
+    .where(or(eq(users.email, input.email), eq(users.username, input.username)))
+
+  const fields: Record<string, string> = {}
+  if (taken.some((u) => u.email === input.email)) fields.email = 'Цей email уже зареєстрований'
+  if (taken.some((u) => u.username === input.username)) fields.username = 'Це ім’я вже зайняте, спробуй інше'
+  if (taken.length) throw new ApiError(409, 'already_exists', 'Такий акаунт уже є', fields)
+
+  try {
+    const [user] = await db
+      .insert(users)
+      .values({ ...input, passwordHash: await hashPassword(input.password) })
+      .returning()
+    return user!
+  } catch (err) {
+    // Two sign-ups with the same email at the same moment: the unique index is the final guard
+    if (isUniqueViolation(err)) throw new ApiError(409, 'already_exists', 'Такий акаунт уже є')
+    throw err
+  }
+}
+
+// Verifying against a fixed hash when the email is unknown makes both failures take the same time,
+// so response timing doesn't reveal which emails are registered.
+let dummyHash: Promise<string> | undefined
+const getDummyHash = () => (dummyHash ??= hashPassword('dummy-password-for-timing'))
+
+export async function login(db: Db, input: LoginInput, ip: string): Promise<User> {
+  const key = `${ip}|${input.email}`
+  const since = new Date(Date.now() - FAILED_LOGIN_WINDOW_MS)
+  const [{ value: failures } = { value: 0 }] = await db
+    .select({ value: count() })
+    .from(loginAttempts)
+    .where(and(eq(loginAttempts.key, key), gt(loginAttempts.createdAt, since)))
+
+  if (failures >= MAX_FAILED_LOGINS) {
+    throw new ApiError(429, 'too_many_attempts', 'Забагато спроб входу. Зроби паузу на 15 хвилин і спробуй знову')
+  }
+
+  const [user] = await db.select().from(users).where(eq(users.email, input.email))
+  const valid = await verifyPassword(user?.passwordHash ?? (await getDummyHash()), input.password)
+
+  if (!user || !valid) {
+    await db.insert(loginAttempts).values({ key })
+    // Same message for both cases: don't tell an attacker whether the email exists
+    throw new ApiError(401, 'invalid_credentials', 'Невірний email або пароль')
+  }
+
+  await db.delete(loginAttempts).where(eq(loginAttempts.key, key))
+  return user
+}
+
+/** Creates a refresh token row and returns the raw token (only its hash is stored). */
+export async function createSession(db: Db, userId: string): Promise<string> {
+  const token = generateRefreshToken()
+  await db.insert(refreshTokens).values({
+    userId,
+    tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
+  })
+  return token
+}
+
+/**
+ * Rotation: every refresh revokes the used token and issues a new one.
+ * If a revoked token comes back, it was stolen (or replayed), so all sessions of that user are revoked.
+ */
+export async function rotateSession(db: Db, token: string): Promise<{ user: User; token: string }> {
+  const unauthorized = new ApiError(401, 'invalid_session', 'Сесія завершилась, увійди знову')
+
+  const [row] = await db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, hashToken(token)))
+  if (!row) throw unauthorized
+
+  if (row.revokedAt) {
+    await revokeAllSessions(db, row.userId)
+    throw unauthorized
+  }
+  if (row.expiresAt <= new Date()) throw unauthorized
+
+  // The isNull condition makes the revoke atomic: two parallel refreshes can't both succeed with one token
+  const revoked = await db
+    .update(refreshTokens)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(refreshTokens.id, row.id), isNull(refreshTokens.revokedAt)))
+    .returning({ id: refreshTokens.id })
+  if (!revoked.length) throw unauthorized
+
+  const [user] = await db.select().from(users).where(eq(users.id, row.userId))
+  if (!user) throw unauthorized
+
+  return { user, token: await createSession(db, user.id) }
+}
+
+export async function revokeSession(db: Db, token: string) {
+  await db
+    .update(refreshTokens)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(refreshTokens.tokenHash, hashToken(token)), isNull(refreshTokens.revokedAt)))
+}
+
+export async function revokeAllSessions(db: Db, userId: string) {
+  await db
+    .update(refreshTokens)
+    .set({ revokedAt: new Date() })
+    .where(and(eq(refreshTokens.userId, userId), isNull(refreshTokens.revokedAt)))
+}

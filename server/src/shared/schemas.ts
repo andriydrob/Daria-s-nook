@@ -1,0 +1,80 @@
+// Shared by server (request validation) and client (form validation): one set of rules and messages.
+import { z } from 'zod'
+
+const email = z.string().trim().toLowerCase().max(254).pipe(z.email({ error: 'Схоже, в email закралась помилка' }))
+
+const password = z
+  .string()
+  .min(8, { error: 'Пароль має містити щонайменше 8 символів' })
+  .max(128, { error: 'Пароль занадто довгий' })
+
+const displayName = z.string().trim().min(1, { error: 'Як до тебе звертатись?' }).max(50, { error: 'До 50 символів' })
+
+export const registerSchema = z.object({
+  email,
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-z0-9_.]{3,30}$/, { error: 'Від 3 до 30 символів: латинські літери, цифри, «_» або «.»' }),
+  displayName,
+  password,
+})
+
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1, { error: 'Введи пароль' }).max(128),
+})
+
+export const updateProfileSchema = z.object({
+  displayName,
+  bio: z.string().trim().max(300, { error: 'Біо до 300 символів' }),
+  avatarUrl: z.url().nullable(),
+})
+
+export const deleteAccountSchema = z.object({ password: z.string().min(1, { error: 'Введи пароль' }) })
+
+const isoDate = z.iso.date({ error: 'Дата у форматі РРРР-ММ-ДД' })
+
+export const shelfEntrySchema = z
+  .object({
+    status: z.enum(['want_to_read', 'reading', 'read']),
+    rating: z.number().int().min(1).max(5).nullable().optional(),
+    // undefined = "not sent" (keep / auto-fill), null = "clear the date"
+    startedAt: isoDate.nullable().optional(),
+    finishedAt: isoDate.nullable().optional(),
+    note: z.string().trim().max(2000, { error: 'Нотатка до 2000 символів' }).nullable().optional(),
+  })
+  // ISO dates compare correctly as strings
+  .refine((v) => !v.startedAt || !v.finishedAt || v.finishedAt >= v.startedAt, {
+    error: 'Дата завершення не може бути раніше за початок',
+    path: ['finishedAt'],
+  })
+
+const currentYear = new Date().getFullYear()
+
+export const bookInputSchema = z.object({
+  title: z.string().trim().min(1, { error: 'Як називається книга?' }).max(300),
+  authors: z
+    .array(z.string().trim().min(1).max(100))
+    .min(1, { error: 'Додай хоча б одного автора' })
+    .max(10, { error: 'Не більше 10 авторів' }),
+  description: z.string().trim().max(5000, { error: 'Опис до 5000 символів' }).nullable(),
+  firstPublishYear: z.number().int().min(-3000).max(currentYear + 1, { error: 'Рік ще не настав' }).nullable(),
+  coverUrl: z.url().nullable(),
+})
+
+export const reviewSchema = z.object({
+  body: z.string().trim().min(1, { error: 'Напиши кілька слів про книгу' }).max(5000, { error: 'Рецензія до 5000 символів' }),
+})
+
+export const uploadRequestSchema = z.object({
+  bucket: z.enum(['avatars', 'covers']),
+  contentType: z.enum(['image/jpeg', 'image/png', 'image/webp'], { error: 'Лише JPG, PNG або WebP' }),
+})
+
+export type RegisterInput = z.infer<typeof registerSchema>
+export type LoginInput = z.infer<typeof loginSchema>
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
+export type ShelfEntryInput = z.infer<typeof shelfEntrySchema>
+export type BookInput = z.infer<typeof bookInputSchema>

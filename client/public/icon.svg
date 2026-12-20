@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Full-bleed background: iOS/Android apply their own corner mask -->
+  <rect width="512" height="512" fill="#FBF5EC"/>
+  <g transform="translate(0 40)">
+  <!-- Warm light cone from the lamp -->
+  <path d="M196 196 H316 L392 352 H120 Z" fill="#F7DFB4" opacity="0.75"/>
+  <!-- Lamp cord and shade -->
+  <rect x="251" y="-40" width="10" height="162" rx="5" fill="#6E4529"/>
+  <path d="M168 204 Q168 116 256 116 Q344 116 344 204 Z" fill="#B8532F"/>
+  <circle cx="256" cy="206" r="20" fill="#FFD27A"/>
+  <!-- Open book: green cover behind cream pages -->
+  <path d="M256 338 C210 308 162 302 120 312 V398 C162 390 210 394 256 420 C302 394 350 390 392 398 V312 C350 302 302 308 256 338 Z" fill="#2F5D4A"/>
+  <path d="M252 330 C212 304 170 298 132 304 V384 C170 378 212 382 252 404 Z" fill="#FFFDF8"/>
+  <path d="M260 330 C300 304 342 298 380 304 V384 C342 378 300 382 260 404 Z" fill="#FFFDF8"/>
+  <!-- A few text lines on the pages -->
+  <g stroke="#E6D9C6" stroke-width="6" stroke-linecap="round" fill="none">
+    <path d="M156 328 Q196 326 230 342"/>
+    <path d="M156 350 Q196 348 230 364"/>
+    <path d="M282 342 Q316 326 356 328"/>
+    <path d="M282 364 Q316 348 356 350"/>
+  </g>
+  </g>
+</svg>

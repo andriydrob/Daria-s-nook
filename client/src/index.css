@@ -1,0 +1,108 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/literata';
+@import '@fontsource-variable/nunito';
+
+/* Dark mode follows data-theme on <html> (set before first paint in index.html). */
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+/*
+ * Palette. Components use only these semantic tokens (bg-surface, text-ink...),
+ * so switching theme means swapping variables, never touching components.
+ */
+:root {
+  --c-bg: #fbf5ec;          /* warm cream, like old paper */
+  --c-surface: #fffdf8;     /* cards */
+  --c-surface-2: #f3eadb;   /* inputs, chips, skeletons */
+  --c-line: #e6d9c6;
+  --c-ink: #2b2119;         /* dark brown instead of black: softer, still 14:1 */
+  --c-ink-muted: #6b5b4d;   /* 6:1 on cream */
+  --c-accent: #b0502d;      /* terracotta, white text on it is 5:1 */
+  --c-accent-soft: #f4ddd0;
+  --c-on-accent: #fffdf8;
+  --c-forest: #2f5d4a;      /* deep green: "read" status, secondary actions */
+  --c-forest-soft: #d9e7dc;
+  --c-wood: #9a6a45;        /* shelf plank */
+  --c-wood-dark: #6e4529;
+  --c-shadow: 43 33 25;     /* rgb of ink, for tinted shadows */
+  color-scheme: light;
+}
+
+/* Dark = room at night under a lamp: warm brown-black, not neutral gray. */
+[data-theme='dark'] {
+  --c-bg: #1c1714;
+  --c-surface: #26201b;
+  --c-surface-2: #322a24;
+  --c-line: #40362e;
+  --c-ink: #f2e8da;
+  --c-ink-muted: #b8a996;
+  --c-accent: #e48b63;      /* lighter terracotta keeps 6:1 on the dark bg */
+  --c-accent-soft: #4a2e22;
+  --c-on-accent: #1c1714;
+  --c-forest: #86b9a0;
+  --c-forest-soft: #23362d;
+  --c-wood: #5e3f2a;
+  --c-wood-dark: #3d281a;
+  --c-shadow: 0 0 0;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--c-bg);
+  --color-surface: var(--c-surface);
+  --color-surface-2: var(--c-surface-2);
+  --color-line: var(--c-line);
+  --color-ink: var(--c-ink);
+  --color-ink-muted: var(--c-ink-muted);
+  --color-accent: var(--c-accent);
+  --color-accent-soft: var(--c-accent-soft);
+  --color-on-accent: var(--c-on-accent);
+  --color-forest: var(--c-forest);
+  --color-forest-soft: var(--c-forest-soft);
+  --color-wood: var(--c-wood);
+  --color-wood-dark: var(--c-wood-dark);
+
+  --font-serif: 'Literata Variable', Georgia, serif;
+  --font-sans: 'Nunito Variable', system-ui, sans-serif;
+
+  --radius-card: 1.25rem;
+  --shadow-soft: 0 1px 2px rgb(var(--c-shadow) / 0.06), 0 6px 20px rgb(var(--c-shadow) / 0.08);
+  --shadow-cover: 0 2px 4px rgb(var(--c-shadow) / 0.15), 0 10px 24px -6px rgb(var(--c-shadow) / 0.3);
+}
+
+@layer base {
+  html {
+    background: var(--c-bg);
+    /* Stops iOS from inflating text on rotation */
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    /* Native feel: no grey tap flash, no rubber-band reveal of white behind the app */
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: none;
+  }
+  h1, h2, h3 {
+    @apply font-serif text-ink;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-accent;
+  }
+}
+
+/* Screen transitions (View Transitions API, triggered by <Link viewTransition>). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 220ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+::view-transition-old(root) { animation-name: nook-fade-out; }
+::view-transition-new(root) { animation-name: nook-fade-in; }
+@keyframes nook-fade-out { to { opacity: 0; } }
+@keyframes nook-fade-in { from { opacity: 0; transform: translateY(6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,63 @@
+import { Hono, type Context } from 'hono'
+import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
+import type { AppConfig, AppEnv } from '../app.js'
+import { ApiError, parseBody } from '../lib/errors.js'
+import { loginSchema, registerSchema } from '../shared/schemas.js'
+import type { AuthResponse } from '../shared/types.js'
+import { createSession, login, register, revokeSession, rotateSession, toMe } from './service.js'
+import { REFRESH_TOKEN_TTL_MS, signAccessToken } from './tokens.js'
+
+const COOKIE = 'nook_rt'
+// Cookie is sent only to auth endpoints, not with every API request
+const COOKIE_PATH = '/api/auth'
+
+export const clearRefreshCookie = (c: Context) => deleteCookie(c, COOKIE, { path: COOKIE_PATH })
+
+// Vercel sets x-forwarded-for; the first entry is the real client IP
+const clientIp = (c: Context) => c.req.header('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
+
+export function authRoutes({ db, jwtSecret, secureCookies }: AppConfig) {
+  const startSession = async (c: Context<AppEnv>, user: Parameters<typeof toMe>[0], status: 200 | 201 = 200) => {
+    const refreshToken = await createSession(db, user.id)
+    return respondWithTokens(c, user, refreshToken, status)
+  }
+
+  const respondWithTokens = async (c: Context<AppEnv>, user: Parameters<typeof toMe>[0], refreshToken: string, status: 200 | 201 = 200) => {
+    setCookie(c, COOKIE, refreshToken, {
+      httpOnly: true, // JavaScript (and so XSS) can't read it
+      secure: secureCookies,
+      sameSite: 'Lax', // API is same-origin (Vercel /api), Lax also blocks cross-site POSTs (CSRF)
+      path: COOKIE_PATH,
+      maxAge: REFRESH_TOKEN_TTL_MS / 1000,
+    })
+    const body: AuthResponse = { accessToken: await signAccessToken(user.id, jwtSecret), user: toMe(user) }
+    return c.json(body, status)
+  }
+
+  return new Hono<AppEnv>()
+    .post('/register', async (c) => {
+      const user = await register(db, await parseBody(c, registerSchema))
+      return startSession(c, user, 201)
+    })
+    .post('/login', async (c) => {
+      const user = await login(db, await parseBody(c, loginSchema), clientIp(c))
+      return startSession(c, user)
+    })
+    .post('/refresh', async (c) => {
+      const token = getCookie(c, COOKIE)
+      if (!token) throw new ApiError(401, 'invalid_session', 'Сесія завершилась, увійди знову')
+      try {
+        const { user, token: next } = await rotateSession(db, token)
+        return respondWithTokens(c, user, next)
+      } catch (err) {
+        clearRefreshCookie(c)
+        throw err
+      }
+    })
+    .post('/logout', async (c) => {
+      const token = getCookie(c, COOKIE)
+      if (token) await revokeSession(db, token)
+      clearRefreshCookie(c)
+      return c.body(null, 204)
+    })
+}
