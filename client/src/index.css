@@ -101,6 +101,12 @@
 @keyframes nook-fade-out { to { opacity: 0; } }
 @keyframes nook-fade-in { from { opacity: 0; transform: translateY(6px); } }
 
+/* The cover glides between the book page and the reading screen instead of fading */
+::view-transition-group(book-cover) {
+  animation-duration: 380ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
     animation: none !important;

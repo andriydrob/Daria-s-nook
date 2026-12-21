@@ -1,17 +1,17 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 
-type Props = { title: string; author?: string; url?: string | null; className?: string }
+type Props = { title: string; author?: string; url?: string | null; className?: string; style?: CSSProperties }
 
 /**
  * Book cover with a fixed 2:3 ratio (no layout jump while loading).
  * Many Open Library books have no cover, so we fall back to a "cloth-bound" cover with the title.
  */
-export function BookCover({ title, author, url, className = 'w-28' }: Props) {
+export function BookCover({ title, author, url, className = 'w-28', style }: Props) {
   const [failed, setFailed] = useState(false)
   const showImage = url && !failed
 
   return (
-    <div className={`relative aspect-[2/3] shrink-0 overflow-hidden rounded-r-md rounded-l-sm shadow-cover ${className}`}>
+    <div style={style} className={`relative aspect-[2/3] shrink-0 overflow-hidden rounded-r-md rounded-l-sm shadow-cover ${className}`}>
       {showImage ? (
         <img
           src={url}

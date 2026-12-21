@@ -26,7 +26,12 @@ export function BookPage() {
   const { status } = useAuth()
   const [editorOpen, setEditorOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
-  const book = useQuery({ queryKey: keys.book(id), queryFn: () => endpoints.book(id) })
+  const book = useQuery({
+    queryKey: keys.book(id),
+    queryFn: () => endpoints.book(id),
+    // The page is public, but the answer includes the reader's own shelf: wait until a saved sign-in is restored
+    enabled: status !== 'loading',
+  })
 
   // An Open Library hit ("ol-OL123W") gets saved on first view: switch the URL to its permanent id
   const realId = book.data?.id
@@ -58,7 +63,7 @@ export function BookPage() {
           {/* Soft lamp-light glow behind the cover */}
           <div className="relative">
             <div aria-hidden="true" className="absolute -inset-8 rounded-full bg-accent-soft/70 blur-2xl" />
-            <BookCover title={b.title} author={authorsLine(b.authors)} url={b.coverUrl} className="relative w-40" />
+            <BookCover title={b.title} author={authorsLine(b.authors)} url={b.coverUrl} className="relative w-40" style={{ viewTransitionName: 'book-cover' }} />
           </div>
           <div>
             <h2 className="text-2xl leading-tight font-semibold">{b.title}</h2>
@@ -128,6 +133,11 @@ export function BookPage() {
 
 /** Progress and the way into the reading timer, for books on the "Reading" shelf. */
 function ReadingProgress({ book }: { book: BookDetails }) {
+  const queryClient = useQueryClient()
+  // Load the reading screen's data now, so "Читати" opens it at once instead of showing a skeleton first
+  useEffect(() => {
+    queryClient.prefetchQuery({ queryKey: keys.bookReading(book.id), queryFn: () => endpoints.bookReading(book.id) })
+  }, [queryClient, book.id])
   const total = book.myShelf?.totalPages ?? book.pageCount
   const page = book.myShelf?.currentPage ?? 0
   const percent = total ? Math.min(100, Math.round((page / total) * 100)) : null

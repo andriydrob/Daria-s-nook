@@ -26,7 +26,7 @@ export function ReadingPage() {
   if (book.isPending || reading.isPending) {
     return (
       <>
-        <PageHeader title={t.reading.read} back />
+        <PageHeader title={book.data?.title ?? t.reading.read} back />
         <div aria-busy="true" className="flex flex-col items-center gap-4 px-5">
           <Skeleton className="aspect-[2/3] w-36" />
           <Skeleton className="h-12 w-28" />

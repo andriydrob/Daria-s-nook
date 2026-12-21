@@ -33,7 +33,8 @@ function PageLines({ count, from }: { count: number; from: number }) {
 export function OpenBook({ title, author, coverUrl, page, pose }: Props) {
   const { cover, shift } = POSES[pose]
   return (
-    <div className="w-36 [perspective:1400px]" role="img" aria-label={`${title}, ${author}`}>
+    // Same view-transition name as the cover on the book page: the browser glides one into the other
+    <div className="w-36 [perspective:1400px]" style={{ viewTransitionName: 'book-cover' }} role="img" aria-label={`${title}, ${author}`}>
       <div className={`relative aspect-[2/3] transition-transform [transform-style:preserve-3d] ${EASE}`} style={{ transform: `translateX(${shift})` }}>
         {/* Back cover peeking out behind the pages, then the right page with a few page edges for thickness */}
         <div aria-hidden="true" className="absolute -inset-y-1 left-0 -right-1 rounded-r-md bg-wood-dark shadow-[6px_10px_18px_rgb(0_0_0/0.22)]" />
