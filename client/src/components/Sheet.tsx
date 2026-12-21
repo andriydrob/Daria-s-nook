@@ -13,7 +13,11 @@ export function Sheet({ open, onClose, title, children }: Props) {
 
   useEffect(() => {
     const dialog = ref.current
-    if (open && !dialog?.open) dialog?.showModal()
+    if (open && !dialog?.open) {
+      dialog?.showModal()
+      // Content is rendered while the sheet is closed, so React's autoFocus has already fired: focus on open instead
+      dialog?.querySelector<HTMLElement>('[data-autofocus]')?.focus()
+    }
     if (!open && dialog?.open) dialog.close()
   }, [open])
 

@@ -18,9 +18,11 @@ import { FeedPage } from './pages/FeedPage'
 import { FollowListPage } from './pages/FollowListPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { ReadingPage } from './pages/ReadingPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { SearchPage } from './pages/SearchPage'
 import { ShelvesPage } from './pages/ShelvesPage'
+import { StatsPage } from './pages/StatsPage'
 import { UserPage } from './pages/UserPage'
 
 const queryClient = new QueryClient({
@@ -51,6 +53,8 @@ const router = createBrowserRouter([
           { index: true, element: <FeedPage /> },
           { path: 'search', element: <SearchPage /> },
           { path: 'shelves', element: <ShelvesPage /> },
+          { path: 'stats', element: <StatsPage /> },
+          { path: 'books/:id/read', element: <ReadingPage /> },
           { path: 'profile', element: <ProfilePage /> },
           { path: 'profile/edit', element: <EditProfilePage /> },
           { path: 'books/new', element: <BookFormPage /> },

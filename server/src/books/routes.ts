@@ -5,7 +5,7 @@ import { ApiError, parseBody } from '../lib/errors.js'
 import { bookInputSchema } from '../shared/schemas.js'
 import { searchGoogleBooks } from './googleBooks.js'
 import { searchOpenLibrary } from './openLibrary.js'
-import { createUserBook, ensureDescription, getBookDetails, mergeSearchResults, resolveBook, searchLocalBooks, updateUserBook } from './service.js'
+import { createUserBook, ensureDescription, findBookByIsbn, getBookDetails, mergeSearchResults, resolveBook, searchLocalBooks, updateUserBook } from './service.js'
 
 /** Below this many hits from our DB + Open Library, Google Books is asked too (it is better at Ukrainian books). */
 const GOOGLE_FALLBACK_BELOW = 8
@@ -34,6 +34,10 @@ export function bookRoutes({ db, storage, externalApis, googleBooksKey }: AppCon
       // Same query → same answer for everyone: let browsers and Vercel's CDN reuse it
       c.header('Cache-Control', 'public, max-age=300, s-maxage=3600')
       return c.json(items)
+    })
+    .get('/isbn/:isbn', async (c) => {
+      const book = await findBookByIsbn(db, c.req.param('isbn'), external)
+      return c.json(await getBookDetails(db, book, c.var.userId))
     })
     .get('/:ref', async (c) => {
       const book = await resolveBook(db, c.req.param('ref'), external)

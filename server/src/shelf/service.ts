@@ -46,6 +46,15 @@ export async function upsertShelfEntry(
           : null // moved back to "reading"/"want to read": the old finish date no longer applies
     const rating = input.rating !== undefined ? input.rating : (existing?.rating ?? null)
     const note = input.note !== undefined ? input.note || null : (existing?.note ?? null)
+    const totalPages = input.totalPages !== undefined ? input.totalPages : (existing?.totalPages ?? null)
+    const pagesInBook = totalPages ?? book.pageCount
+    // Marking a book as read moves the bookmark to the last page, so progress shows 100%
+    const finishedNow = status === 'read' && existing?.status !== 'read'
+    const currentPage =
+      input.currentPage !== undefined ? input.currentPage : finishedNow && pagesInBook ? pagesInBook : (existing?.currentPage ?? null)
+    if (currentPage !== null && pagesInBook && currentPage > pagesInBook) {
+      throw new ApiError(400, 'validation_error', `У книзі лише ${pagesInBook} сторінок`, { currentPage: 'Більше, ніж сторінок у книзі' })
+    }
 
     // The schema checks the dates in the request; this checks them together with dates already saved
     if (startedAt && finishedAt && finishedAt < startedAt) {
@@ -54,7 +63,7 @@ export async function upsertShelfEntry(
       })
     }
 
-    const values = { status, rating, startedAt, finishedAt, note, updatedAt: new Date() }
+    const values = { status, rating, startedAt, finishedAt, note, currentPage, totalPages, updatedAt: new Date() }
     const [entry] = await tx
       .insert(userBooks)
       .values({ userId, bookId: book.id, ...values })

@@ -40,6 +40,13 @@ export async function searchOpenLibrary(query: string): Promise<BookSummary[]> {
     }))
 }
 
+/** Work key of the edition with this ISBN (scanned barcode), or null. */
+export async function findOpenLibraryWorkByIsbn(isbn13: string): Promise<string | null> {
+  const { docs } = await fetchJson(`${BASE}/search.json?q=isbn:${isbn13}&fields=key,title&limit=1`, searchResponse)
+  const workId = docs[0]?.key.replace('/works/', '')
+  return workId && isWorkId(workId) ? workId : null
+}
+
 const workResponse = z.object({
   title: z.string(),
   // Open Library returns either a plain string or { type, value }

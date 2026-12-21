@@ -30,6 +30,7 @@ async function listReviews(db: Db, bookId: string, viewerId: string | undefined,
   return rows.map((r) => ({
     id: r.review.id,
     body: r.review.body,
+    spoiler: r.review.spoiler,
     rating: r.rating,
     createdAt: r.review.createdAt.toISOString(),
     updatedAt: r.review.updatedAt.toISOString(),
@@ -55,14 +56,14 @@ export function reviewRoutes({ db }: AppConfig) {
     .put('/books/:id/review', async (c) => {
       const userId = authUserId(c)
       const book = await resolveBook(db, c.req.param('id'), false)
-      const { body } = await parseBody(c, reviewSchema)
+      const { body, spoiler } = await parseBody(c, reviewSchema)
 
       const reviewId = await db.transaction(async (tx) => {
         const [existing] = await tx.select({ id: reviews.id }).from(reviews).where(and(eq(reviews.userId, userId), eq(reviews.bookId, book.id)))
         const [saved] = await tx
           .insert(reviews)
-          .values({ userId, bookId: book.id, body })
-          .onConflictDoUpdate({ target: [reviews.userId, reviews.bookId], set: { body, updatedAt: new Date() } })
+          .values({ userId, bookId: book.id, body, spoiler })
+          .onConflictDoUpdate({ target: [reviews.userId, reviews.bookId], set: { body, spoiler, updatedAt: new Date() } })
           .returning({ id: reviews.id })
         // Feed item only for a new review, not for every edit
         if (!existing) await tx.insert(activities).values({ userId, bookId: book.id, type: 'reviewed', reviewId: saved!.id })

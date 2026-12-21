@@ -52,6 +52,15 @@ export const ExternalIcon = (p: SVGProps<SVGSVGElement>) => (
 export const CloseIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="M6 6l12 12M18 6 6 18" /></Icon>
 )
+export const ChartIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8" /></Icon>
+)
+export const BarcodeIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M4 6v12M7 6v12M10.5 6v12M14 6v12M16.5 6v12M20 6v12" /></Icon>
+)
+export const ClockIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><circle cx="12" cy="12" r="8" /><path d="M12 8v4l2.5 2" /></Icon>
+)
 export const ShareIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="M12 4v11M8 8l4-4 4 4M6 12v7h12v-7" /></Icon>
 )

@@ -8,6 +8,7 @@ import type { Db } from './db/client.js'
 import { feedRoutes } from './feed/routes.js'
 import { ApiError, errorResponse } from './lib/errors.js'
 import { reviewRoutes } from './reviews/routes.js'
+import { readingRoutes } from './reading/routes.js'
 import { shelfRoutes } from './shelf/routes.js'
 import type { StorageConfig } from './uploads/storage.js'
 import { uploadRoutes } from './uploads/routes.js'
@@ -41,6 +42,7 @@ export function createApp(config: AppConfig) {
     .route('/books', bookRoutes(config))
     .route('/', reviewRoutes(config)) // /books/:id/reviews, /reviews/:id/like
     .route('/shelf', shelfRoutes(config))
+    .route('/reading', readingRoutes(config))
     .route('/', userRoutes(config)) // /me, /users/:username/...
     .route('/feed', feedRoutes(config))
     .route('/uploads', uploadRoutes(config))

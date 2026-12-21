@@ -73,6 +73,7 @@ export function BookPage() {
             {b.readersCount > 0 && <span>· {t.book.readers(b.readersCount)}</span>}
           </div>
 
+          {b.myShelf?.status === 'reading' && <ReadingProgress book={b} />}
           {signedIn ? (
             <Button variant={b.myShelf ? 'secondary' : 'primary'} onClick={() => setEditorOpen(true)} className="w-full max-w-xs">
               {b.myShelf ? <><CheckIcon /> {t.shelf.status[b.myShelf.status]}</> : <><PlusIcon /> {t.book.addToShelf}</>}
@@ -125,6 +126,26 @@ export function BookPage() {
   )
 }
 
+/** Progress and the way into the reading timer, for books on the "Reading" shelf. */
+function ReadingProgress({ book }: { book: BookDetails }) {
+  const total = book.myShelf?.totalPages ?? book.pageCount
+  const page = book.myShelf?.currentPage ?? 0
+  const percent = total ? Math.min(100, Math.round((page / total) * 100)) : null
+  return (
+    <div className="flex w-full max-w-xs flex-col gap-2">
+      {percent !== null && (
+        <div className="flex items-center gap-3 text-sm">
+          <div role="progressbar" aria-valuemin={0} aria-valuemax={total!} aria-valuenow={page} aria-valuetext={t.reading.pageOf(page, total!)} className="h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
+            <div className="h-full rounded-full bg-accent" style={{ width: `${percent}%` }} />
+          </div>
+          <span className="tabular-nums">{percent}%</span>
+        </div>
+      )}
+      <Link to={`/books/${book.id}/read`} viewTransition className={buttonClass()}>{t.reading.read}</Link>
+    </div>
+  )
+}
+
 function Reviews({ book }: { book: BookDetails }) {
   const { user } = useAuth()
   const reviews = useQuery({ queryKey: keys.reviews(book.id), queryFn: () => endpoints.reviews(book.id) })
@@ -148,6 +169,8 @@ function Reviews({ book }: { book: BookDetails }) {
 
 function ReviewCard({ review, bookId, canLike, actions }: { review: Review; bookId: string; canLike: boolean; actions?: React.ReactNode }) {
   const queryClient = useQueryClient()
+  // Your own review (actions present) is never hidden from you
+  const [revealed, setRevealed] = useState(!review.spoiler || !!actions)
   const like = useMutation({
     mutationFn: (liked: boolean) => endpoints.setLike(review.id, liked),
     // Optimistic update: the heart reacts instantly, rolls back if the request fails
@@ -175,7 +198,16 @@ function ReviewCard({ review, bookId, canLike, actions }: { review: Review; book
         </Link>
         {review.rating && <Stars value={review.rating} size={14} />}
       </header>
-      <p className="font-serif leading-relaxed whitespace-pre-line">{review.body}</p>
+      {review.spoiler && <span className="mb-2 inline-block rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-semibold text-accent">{t.reviews.spoilerBadge}</span>}
+      {revealed ? (
+        <p className="font-serif leading-relaxed whitespace-pre-line">{review.body}</p>
+      ) : (
+        <button type="button" onClick={() => setRevealed(true)} className="relative block w-full text-left">
+          {/* Blurred text shows there's something here without giving it away; the button reads the label, not the text */}
+          <span aria-hidden="true" className="line-clamp-3 font-serif leading-relaxed blur-sm select-none">{review.body}</span>
+          <span className="absolute inset-0 flex items-center justify-center font-semibold text-accent">{t.reviews.showSpoiler}</span>
+        </button>
+      )}
       <footer className="mt-2 flex items-center justify-between">
         <button
           type="button"
@@ -197,11 +229,12 @@ function MyReview({ book, review }: { book: BookDetails; review: Review | undefi
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [body, setBody] = useState(review?.body ?? '')
+  const [spoiler, setSpoiler] = useState(review?.spoiler ?? false)
   const [error, setError] = useState('')
   const refresh = () => queryClient.invalidateQueries({ queryKey: keys.reviews(book.id) })
 
   const save = useMutation({
-    mutationFn: (text: string) => endpoints.saveReview(book.id, text),
+    mutationFn: (text: string) => endpoints.saveReview(book.id, text, spoiler),
     onSuccess: async () => {
       await refresh()
       setEditing(false)
@@ -218,7 +251,7 @@ function MyReview({ book, review }: { book: BookDetails; review: Review | undefi
         canLike={false}
         actions={
           <div className="flex gap-1">
-            <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => { setBody(review.body); setEditing(true) }}>{t.common.edit}</Button>
+            <Button variant="ghost" className="min-h-11 px-3 text-sm" onClick={() => { setBody(review.body); setSpoiler(review.spoiler); setEditing(true) }}>{t.common.edit}</Button>
             <Button variant="ghost" className="min-h-11 px-3 text-sm" disabled={remove.isPending} onClick={() => remove.mutate()}>{t.common.delete}</Button>
           </div>
         }
@@ -232,7 +265,7 @@ function MyReview({ book, review }: { book: BookDetails; review: Review | undefi
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
-    const result = validate(reviewSchema, { body })
+    const result = validate(reviewSchema, { body, spoiler })
     setError(result.errors?.body ?? '')
     if (result.data) save.mutate(result.data.body)
   }
@@ -240,6 +273,10 @@ function MyReview({ book, review }: { book: BookDetails; review: Review | undefi
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-3 rounded-card bg-surface p-4 shadow-soft">
       <TextArea label={t.reviews.yours} placeholder={t.reviews.placeholder} value={body} maxLength={5000} rows={5} onChange={(e) => setBody(e.target.value)} error={error} autoFocus />
+      <label className="flex min-h-11 items-start gap-3">
+        <input type="checkbox" checked={spoiler} onChange={(e) => setSpoiler(e.target.checked)} className="mt-1 size-5 accent-accent" />
+        <span><span className="font-semibold">{t.reviews.spoiler}</span><br /><span className="text-sm text-ink-muted">{t.reviews.spoilerHint}</span></span>
+      </label>
       <FormError message={save.isError && !error ? t.common.errorTitle : undefined} />
       <div className="flex gap-2">
         <Button variant="ghost" className="flex-1" onClick={() => setEditing(false)}>{t.common.cancel}</Button>

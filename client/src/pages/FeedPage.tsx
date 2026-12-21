@@ -1,5 +1,5 @@
 import type { FeedItem } from '@shared/types'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { endpoints, keys } from '../api/endpoints'
@@ -12,6 +12,7 @@ import { ErrorState } from '../components/ErrorState'
 import { InstallPrompt } from '../components/InstallPrompt'
 import { PageHeader } from '../components/PageHeader'
 import { PullToRefresh } from '../components/PullToRefresh'
+import { ReadingNowSection } from '../components/ReadingNowSection'
 import { Skeleton } from '../components/Skeleton'
 import { Stars } from '../components/StarRating'
 import { t } from '../i18n/uk'
@@ -50,6 +51,7 @@ function FeedCard({ item }: { item: FeedItem }) {
 }
 
 export function FeedPage() {
+  const queryClient = useQueryClient()
   const feed = useInfiniteQuery({
     queryKey: keys.feed,
     queryFn: ({ pageParam }) => endpoints.feed(pageParam),
@@ -73,8 +75,9 @@ export function FeedPage() {
   return (
     <>
       <PageHeader title={t.feed.title} />
-      <PullToRefresh onRefresh={() => feed.refetch()}>
+      <PullToRefresh onRefresh={() => Promise.all([feed.refetch(), queryClient.invalidateQueries({ queryKey: keys.reading })])}>
         <InstallPrompt />
+        <ReadingNowSection />
         {feed.isPending ? (
           <div className="flex flex-col gap-4 px-4" aria-busy="true">
             {[0, 1, 2].map((i) => <Skeleton key={i} className="h-48" />)}

@@ -8,8 +8,8 @@ import type { StorageConfig } from '../uploads/storage.js'
 import { isOwnUpload } from '../uploads/storage.js'
 import { fetchGutenbergSummary, gutenbergPageUrl } from './gutenberg.js'
 import type { SearchHit } from './googleBooks.js'
-import { fetchGoogleVolume, googleBooksPageUrl, isVolumeId } from './googleBooks.js'
-import { fetchOpenLibraryWork, isWorkId, openLibraryPageUrl } from './openLibrary.js'
+import { fetchGoogleVolume, googleBooksPageUrl, isVolumeId, searchGoogleBooks, toIsbn13 } from './googleBooks.js'
+import { fetchOpenLibraryWork, findOpenLibraryWorkByIsbn, isWorkId, openLibraryPageUrl } from './openLibrary.js'
 
 export type BookRow = typeof books.$inferSelect
 
@@ -42,6 +42,8 @@ export const toShelfEntry = (e: typeof userBooks.$inferSelect): ShelfEntry => ({
   startedAt: e.startedAt,
   finishedAt: e.finishedAt,
   note: e.note,
+  currentPage: e.currentPage,
+  totalPages: e.totalPages,
   updatedAt: e.updatedAt.toISOString(),
 })
 
@@ -131,6 +133,22 @@ export async function resolveBook(db: Db, ref: string, external: External): Prom
     .onConflictDoUpdate({ target: [books.source, books.externalId], set: { title: sql`excluded.title` } })
     .returning()
   return book!
+}
+
+/** A scanned barcode: our DB first, then Open Library, then Google Books. The found book is saved like any opened book. */
+export async function findBookByIsbn(db: Db, raw: string, external: External): Promise<BookRow> {
+  const isbn13 = toIsbn13(raw)
+  if (!isbn13) throw new ApiError(400, 'validation_error', 'Це не схоже на ISBN')
+  const [local] = await db.select().from(books).where(eq(books.isbn13, isbn13)).limit(1)
+  if (local) return local
+
+  const notFound = new ApiError(404, 'book_not_found', 'Книги з таким ISBN не знайшлося')
+  if (!external) throw notFound
+  const workId = await findOpenLibraryWorkByIsbn(isbn13).catch(() => null)
+  if (workId) return resolveBook(db, `ol-${workId}`, external)
+  const volume = external.googleBooksKey ? (await searchGoogleBooks(`isbn:${isbn13}`, external.googleBooksKey).catch(() => []))[0] : undefined
+  if (volume) return resolveBook(db, volume.id, external)
+  throw notFound
 }
 
 /**

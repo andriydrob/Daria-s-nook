@@ -1,5 +1,5 @@
 import type { ShelfStatus } from '@shared/types'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { endpoints, keys, type ShelfSort } from '../api/endpoints'
 import { buttonClass } from '../components/buttonStyles'
@@ -33,6 +33,14 @@ export function ShelvesPage() {
     queryFn: () => endpoints.myShelf({ status, sort, q: term || undefined }),
     placeholderData: (previous) => previous, // keep showing books while the next filter loads
   })
+  const queryClient = useQueryClient()
+  const move = useMutation({
+    mutationFn: ({ bookId, status: next }: { bookId: string; status: ShelfStatus }) => endpoints.saveShelfEntry(bookId, { status: next }),
+    onSuccess: (_, { bookId }) => {
+      queryClient.invalidateQueries({ queryKey: keys.myShelf })
+      queryClient.invalidateQueries({ queryKey: keys.book(bookId), exact: true })
+    },
+  })
 
   return (
     <>
@@ -57,7 +65,7 @@ export function ShelvesPage() {
           ) : shelf.isError ? (
             <ErrorState error={shelf.error} onRetry={() => shelf.refetch()} />
           ) : shelf.data.length ? (
-            <ShelfGrid items={shelf.data} label={t.shelf.status[status]} />
+            <ShelfGrid items={shelf.data} label={t.shelf.status[status]} onStatusChange={(bookId, next) => move.mutate({ bookId, status: next })} />
           ) : term ? (
             <EmptyState title={t.shelves.nothingFound} />
           ) : (

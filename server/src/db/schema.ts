@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import {
+  boolean,
   check,
   customType,
   date,
@@ -109,6 +110,9 @@ export const userBooks = pgTable(
     startedAt: date('started_at'),
     finishedAt: date('finished_at'),
     note: text('note'),
+    // Reading progress. total_pages is this reader's edition; null = use books.page_count
+    currentPage: smallint('current_page'),
+    totalPages: smallint('total_pages'),
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -117,6 +121,7 @@ export const userBooks = pgTable(
     index('user_books_user_status_idx').on(t.userId, t.status),
     index('user_books_book_idx').on(t.bookId), // average rating per book
     check('user_books_rating_range', sql`${t.rating} between 1 and 5`),
+    check('user_books_pages', sql`${t.currentPage} >= 0 and ${t.totalPages} > 0`),
     check('user_books_dates_order', sql`${t.finishedAt} is null or ${t.startedAt} is null or ${t.finishedAt} >= ${t.startedAt}`),
   ],
 ).enableRLS()
@@ -129,6 +134,7 @@ export const reviews = pgTable(
     userId: userRef(),
     bookId: uuid('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
     body: text('body').notNull(),
+    spoiler: boolean('spoiler').notNull().default(false), // hidden behind "show spoiler" for other readers
     createdAt: createdAt(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -177,6 +183,26 @@ export const activities = pgTable(
   },
   // Feed query: activities of followed users, newest first, cursor-paginated by (created_at, id)
   (t) => [index('activities_user_time_idx').on(t.userId, t.createdAt.desc(), t.id)],
+).enableRLS()
+
+/** One sitting with a book: started with a timer, finished with the page the reader stopped at. */
+export const readingSessions = pgTable(
+  'reading_sessions',
+  {
+    id: id(),
+    userId: userRef(),
+    bookId: uuid('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    endedAt: timestamp('ended_at', { withTimezone: true }), // null = the timer is running
+    startPage: smallint('start_page').notNull(),
+    endPage: smallint('end_page'),
+  },
+  (t) => [
+    // The database itself guarantees one running timer per reader
+    uniqueIndex('reading_sessions_one_active').on(t.userId).where(sql`${t.endedAt} is null`),
+    index('reading_sessions_user_time_idx').on(t.userId, t.startedAt),
+    check('reading_sessions_pages', sql`${t.startPage} >= 0 and (${t.endPage} is null or ${t.endPage} >= ${t.startPage})`),
+  ],
 ).enableRLS()
 
 export type User = typeof users.$inferSelect

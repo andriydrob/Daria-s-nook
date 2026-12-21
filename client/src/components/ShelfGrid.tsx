@@ -1,6 +1,7 @@
-import type { ShelfItem } from '@shared/types'
+import type { ShelfItem, ShelfStatus } from '@shared/types'
 import { useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import { t } from '../i18n/uk'
 import { authorsLine } from '../lib/format'
 import { BookCover } from './BookCover'
 import { Stars } from './StarRating'
@@ -37,7 +38,9 @@ function Cell({ children }: { children?: ReactNode }) {
   )
 }
 
-export function ShelfGrid({ items, label }: { items: ShelfItem[]; label?: string }) {
+type GridProps = { items: ShelfItem[]; label?: string; onStatusChange?: (bookId: string, status: ShelfStatus) => void }
+
+export function ShelfGrid({ items, label, onStatusChange }: GridProps) {
   // Empty cells complete the last row, so the plank always runs the full width like a real shelf
   const columns = useColumns()
   const fillers = (columns - (items.length % columns)) % columns
@@ -49,6 +52,22 @@ export function ShelfGrid({ items, label }: { items: ShelfItem[]; label?: string
             <BookCover title={book.title} author={authorsLine(book.authors)} url={book.coverUrl} className="w-full max-w-28" />
             {status === 'read' && rating ? <Stars value={rating} size={12} /> : <span className="h-3" />}
           </Link>
+          {onStatusChange && (
+            // The phone's own picker (a native select) sits invisibly over a small pill. The select keeps a 16px font:
+            // iOS zooms the page into any smaller form field on focus.
+            <div className="relative flex min-h-9 w-full max-w-28 items-center justify-center gap-1 rounded-full border border-line bg-surface px-2 text-xs font-semibold focus-within:ring-2 focus-within:ring-accent">
+              <span className="truncate">{t.shelf.status[status]}</span>
+              <span aria-hidden="true" className="text-ink-muted">▾</span>
+              <select
+                value={status}
+                onChange={(e) => onStatusChange(book.id, e.target.value as ShelfStatus)}
+                aria-label={t.shelf.quickStatus(book.title)}
+                className="absolute inset-0 cursor-pointer text-base opacity-0"
+              >
+                {(Object.entries(t.shelf.status) as [ShelfStatus, string][]).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+              </select>
+            </div>
+          )}
         </Cell>
       ))}
       {Array.from({ length: fillers }, (_, i) => <Cell key={`empty-${i}`} />)}

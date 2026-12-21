@@ -20,4 +20,13 @@ export function timeAgo(iso: string): string {
 export const formatDate = (iso: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) =>
   new Intl.DateTimeFormat('uk', options).format(new Date(iso))
 
+/** Seconds → "0:12:05", like a stopwatch */
+export function stopwatch(totalSeconds: number) {
+  const s = Math.max(0, Math.floor(totalSeconds))
+  return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** Local calendar date "2026-12-21" of an ISO timestamp (the user's own day, not UTC). */
+export const localDay = (iso: string | Date) => new Date(iso).toLocaleDateString('en-CA')
+
 export const authorsLine = (authors: string[]) => authors.join(', ') || 'Невідомий автор'

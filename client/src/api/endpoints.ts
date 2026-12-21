@@ -1,6 +1,10 @@
 import type { BookInput, ShelfEntryInput, UpdateProfileInput } from '@shared/schemas'
 import type {
+  ActiveSession,
   BookDetails,
+  BookReading,
+  MonthStats,
+  ReadingNow,
   BookSummary,
   FeedItem,
   Me,
@@ -26,6 +30,7 @@ export type ShelfSort = 'recent' | 'title' | 'author' | 'rating'
 export const endpoints = {
   searchBooks: (q: string, signal?: AbortSignal) => api<BookSummary[]>(`/books/search${qs({ q })}`, { signal }),
   book: (id: string) => api<BookDetails>(`/books/${encodeURIComponent(id)}`),
+  bookByIsbn: (isbn: string) => api<BookDetails>(`/books/isbn/${encodeURIComponent(isbn)}`),
   description: (id: string) => api<{ description: string | null }>(`/books/${id}/description`),
   createBook: (input: BookInput) => api<BookDetails>('/books', { method: 'POST', body: input }),
   updateBook: (id: string, input: BookInput) => api<BookDetails>(`/books/${id}`, { method: 'PUT', body: input }),
@@ -35,7 +40,7 @@ export const endpoints = {
   removeFromShelf: (bookId: string) => api<void>(`/shelf/${bookId}`, { method: 'DELETE' }),
 
   reviews: (bookId: string) => api<Review[]>(`/books/${bookId}/reviews`),
-  saveReview: (bookId: string, body: string) => api<Review>(`/books/${bookId}/review`, { method: 'PUT', body: { body } }),
+  saveReview: (bookId: string, body: string, spoiler: boolean) => api<Review>(`/books/${bookId}/review`, { method: 'PUT', body: { body, spoiler } }),
   deleteReview: (bookId: string) => api<void>(`/books/${bookId}/review`, { method: 'DELETE' }),
   setLike: (reviewId: string, liked: boolean) => api<void>(`/reviews/${reviewId}/like`, { method: liked ? 'POST' : 'DELETE' }),
 
@@ -49,6 +54,14 @@ export const endpoints = {
     api<UserLite[]>(`/users/${encodeURIComponent(username)}/${direction}`),
   setFollow: (username: string, following: boolean) =>
     api<void>(`/users/${encodeURIComponent(username)}/follow`, { method: following ? 'POST' : 'DELETE' }),
+
+  activeSession: () => api<ActiveSession | null>('/reading/active'),
+  startSession: (bookId: string) => api<ActiveSession>('/reading/sessions', { method: 'POST', body: { bookId } }),
+  finishSession: (id: string, endPage: number) => api<BookReading>(`/reading/sessions/${id}/finish`, { method: 'POST', body: { endPage } }),
+  cancelSession: (id: string) => api<void>(`/reading/sessions/${id}`, { method: 'DELETE' }),
+  bookReading: (bookId: string) => api<BookReading>(`/reading/books/${encodeURIComponent(bookId)}`),
+  monthStats: (month: string) => api<MonthStats>(`/reading/month${qs({ month, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`),
+  readingNow: () => api<ReadingNow[]>('/reading/now'),
 
   feed: (cursor?: string) => api<Page<FeedItem>>(`/feed${qs({ cursor })}`),
   signUpload: (bucket: 'avatars' | 'covers', contentType: string) =>
@@ -64,4 +77,10 @@ export const keys = {
   userShelf: (username: string) => ['userShelf', username] as const,
   follows: (username: string, direction: string) => ['follows', username, direction] as const,
   feed: ['feed'] as const,
+  // Everything under 'reading' is refreshed together after a timer starts or stops
+  reading: ['reading'] as const,
+  activeSession: ['reading', 'active'] as const,
+  bookReading: (bookId: string) => ['reading', 'book', bookId] as const,
+  month: (month: string) => ['reading', 'month', month] as const,
+  readingNow: ['reading', 'now'] as const,
 }

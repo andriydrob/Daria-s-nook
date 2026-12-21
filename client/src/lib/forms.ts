@@ -18,4 +18,7 @@ export function errorsFrom(err: unknown): { fields: FieldErrors; message: string
   return { fields: {}, message: 'Щось пішло не так. Спробуй ще раз' }
 }
 
+/** The server's own message (e.g. "У книзі лише 200 сторінок"), even when it also flagged a field. */
+export const errorMessage = (err: unknown) => (err instanceof ApiError ? err.message : 'Щось пішло не так. Спробуй ще раз')
+
 export const formValues = (form: HTMLFormElement) => Object.fromEntries(new FormData(form)) as Record<string, string>

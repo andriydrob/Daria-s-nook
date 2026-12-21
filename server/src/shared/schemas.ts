@@ -36,6 +36,8 @@ export const deleteAccountSchema = z.object({ password: z.string().min(1, { erro
 
 const isoDate = z.iso.date({ error: 'Дата у форматі РРРР-ММ-ДД' })
 
+const pageNumber = z.number().int().min(0, { error: 'Сторінка не може бути від’ємною' }).max(20000, { error: 'Забагато сторінок' })
+
 export const shelfEntrySchema = z
   .object({
     status: z.enum(['want_to_read', 'reading', 'read']),
@@ -44,6 +46,8 @@ export const shelfEntrySchema = z
     startedAt: isoDate.nullable().optional(),
     finishedAt: isoDate.nullable().optional(),
     note: z.string().trim().max(2000, { error: 'Нотатка до 2000 символів' }).nullable().optional(),
+    currentPage: pageNumber.nullable().optional(),
+    totalPages: pageNumber.min(1, { error: 'Хоча б 1 сторінка' }).nullable().optional(),
   })
   // ISO dates compare correctly as strings
   .refine((v) => !v.startedAt || !v.finishedAt || v.finishedAt >= v.startedAt, {
@@ -67,7 +71,11 @@ export const bookInputSchema = z.object({
 
 export const reviewSchema = z.object({
   body: z.string().trim().min(1, { error: 'Напиши кілька слів про книгу' }).max(5000, { error: 'Рецензія до 5000 символів' }),
+  spoiler: z.boolean().default(false),
 })
+
+export const finishSessionSchema = z.object({ endPage: pageNumber })
+export const startSessionSchema = z.object({ bookId: z.string().min(1).max(64) })
 
 export const uploadRequestSchema = z.object({
   bucket: z.enum(['avatars', 'covers']),

@@ -2,6 +2,13 @@ import type { ActivityType, ShelfStatus } from '@shared/types'
 
 // All UI copy lives here. To add English later: create en.ts typed as `Strings` and pick one by locale.
 // Verbs about people use the present tense ("читає", "хоче прочитати"): in Ukrainian it has no gender.
+/** 75 → "1 год 15 хв", 40 → "40 хв" */
+function duration(minutes: number) {
+  const h = Math.floor(minutes / 60)
+  const m = minutes % 60
+  return h ? `${h} год${m ? ` ${m} хв` : ''}` : `${m} хв`
+}
+
 export const uk = {
   appName: "Daria's Nook",
   common: {
@@ -20,7 +27,7 @@ export const uk = {
     release: 'Відпусти, щоб оновити',
     refreshing: 'Оновлюю…',
   },
-  nav: { home: 'Головна', search: 'Пошук', shelves: 'Мої книги', profile: 'Профіль', label: 'Основна навігація' },
+  nav: { home: 'Головна', search: 'Пошук', shelves: 'Мої книги', stats: 'Статистика', add: 'Додати книгу', profile: 'Профіль', label: 'Основна навігація' },
   auth: {
     welcome: 'Ласкаво просимо до затишного куточка читачів',
     loginTitle: 'З поверненням!',
@@ -44,6 +51,11 @@ export const uk = {
     emptyText: 'Підпишись на інших читачів, і їхні книжкові новини з’являться тут.',
     findPeople: 'Знайти читачів',
     end: 'Це все на зараз ☕',
+    readingNow: 'Читають зараз',
+    youAreReading: 'Ти зараз читаєш',
+    continueReading: 'Продовжити',
+    wantToRead: 'Хочу прочитати',
+    added: 'На полиці',
     activity: {
       want_to_read: 'хоче прочитати',
       started_reading: 'читає',
@@ -96,6 +108,7 @@ export const uk = {
     created: 'Книгу додано 📚',
   },
   shelf: {
+    quickStatus: (title: string) => `Статус книги «${title}»`,
     status: { want_to_read: 'Хочу прочитати', reading: 'Читаю', read: 'Прочитано' } satisfies Record<ShelfStatus, string>,
     editorTitle: 'Моя полиця',
     statusLabel: 'Статус',
@@ -129,6 +142,66 @@ export const uk = {
     deleteConfirm: 'Видалити рецензію?',
     like: 'Подобається',
     likes: (n: number) => `${n} ${plural(n, ['вподобання', 'вподобання', 'вподобань'])}`,
+    spoiler: 'Є спойлери',
+    spoilerHint: 'Текст сховаємо, доки читач сам не відкриє',
+    spoilerBadge: 'Спойлер',
+    showSpoiler: 'Показати спойлер',
+  },
+  reading: {
+    read: 'Читати',
+    start: 'Почати читання',
+    stop: 'Зупинити',
+    timerRunning: 'Таймер іде',
+    progress: (n: number) => `${n}%`,
+    pageOf: (page: number, total: number) => `Сторінка ${page} з ${total}`,
+    left: (minutes: number) => `Залишилось ≈ ${duration(minutes)}`,
+    askTotal: 'Скільки сторінок у твоєму виданні?',
+    askTotalHint: 'Знадобиться, щоб рахувати прогрес',
+    whereStopped: 'На якій сторінці зупинилась(-вся)?',
+    pageLabel: 'Сторінка',
+    discard: 'Не зберігати цю сесію',
+    otherBook: (title: string) => `Зараз іде таймер для «${title}»`,
+    openOther: 'Перейти до неї',
+    finishedTitle: 'Останню сторінку перегорнуто! 🎉',
+    markRead: 'Позначити прочитаною',
+    diary: 'Щоденник',
+    diaryEmpty: 'Тут з’являться твої сесії читання: скільки сторінок і хвилин за день.',
+    today: 'Сьогодні',
+    yesterday: 'Учора',
+    pages: (n: number) => `${n} ${plural(n, ['сторінка', 'сторінки', 'сторінок'])}`,
+    minutes: (n: number) => duration(n),
+    speed: (n: number) => `${n} стор./год`,
+  },
+  stats: {
+    title: 'Статистика',
+    prev: 'Попередній місяць',
+    next: 'Наступний місяць',
+    minutes: 'хвилин',
+    pages: 'сторінок',
+    sessions: 'сесій',
+    weekdays: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Нд'],
+    legend: ['до 10 хв', '10–29 хв', '30–59 хв', 'від години'],
+    booksTitle: (n: number) => `${n} ${plural(n, ['книжка', 'книжки', 'книжок'])} цього місяця`,
+    emptyTitle: 'Цього місяця ще без читання',
+    emptyText: 'Відкрий книгу зі статусом «Читаю» і натисни «Почати читання»: таймер порахує хвилини й сторінки.',
+    dayLabel: (date: string, minutes: number, title: string) => `${date}: ${duration(minutes)}, «${title}»`,
+  },
+  add: {
+    title: 'Додати книгу',
+    placeholder: 'Назва книги, автор або ISBN',
+    scan: 'Сканувати штрихкод',
+    history: 'Історія сканувань',
+    manual: 'Додати вручну',
+    people: 'Шукати читачів',
+    historyEmpty: 'Тут з’являться книги, які ти відскануєш.',
+    pointCamera: 'Наведи камеру на штрихкод на звороті книги',
+    noCamera: 'Камера недоступна в цьому браузері. Сфотографуй штрихкод або введи ISBN.',
+    takePhoto: 'Сфотографувати штрихкод',
+    isbnLabel: 'ISBN',
+    find: 'Знайти',
+    notDetected: 'Штрихкод не розпізнано. Спробуй ще раз ближче й при кращому світлі.',
+    looking: 'Шукаю книгу…',
+    notFound: 'Такої книги немає в каталогах. Можна додати її вручну.',
   },
   profile: {
     title: 'Профіль',

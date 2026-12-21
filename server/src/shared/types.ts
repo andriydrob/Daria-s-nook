@@ -50,6 +50,8 @@ export type ShelfEntry = {
   startedAt: string | null // YYYY-MM-DD
   finishedAt: string | null
   note: string | null
+  currentPage: number | null
+  totalPages: number | null // this reader's edition; null = use the book's pageCount
   updatedAt: string
 }
 
@@ -84,6 +86,7 @@ export type Profile = {
 export type Review = {
   id: string
   body: string
+  spoiler: boolean
   rating: number | null // the author's star rating from their shelf
   createdAt: string
   updatedAt: string
@@ -103,5 +106,40 @@ export type FeedItem = {
   book: BookSummary
   review: { id: string; body: string } | null
 }
+
+/** The running timer. Elapsed time is computed from startedAt, so it survives reloads and closed tabs. */
+export type ActiveSession = {
+  id: string
+  startedAt: string
+  startPage: number
+  book: BookSummary
+  totalPages: number | null
+}
+
+export type ReadingSession = {
+  id: string
+  startedAt: string
+  endedAt: string
+  startPage: number
+  endPage: number
+  minutes: number
+}
+
+/** Everything the reading screen needs for one book: progress, speed and the diary. */
+export type BookReading = {
+  status: ShelfStatus | null
+  currentPage: number
+  totalPages: number | null
+  pagesPerHour: number | null // null until there is a session of at least a minute with pages read
+  sessions: ReadingSession[] // newest first
+  active: ActiveSession | null // the reader's running timer, whichever book it is for
+}
+
+export type MonthDay = { date: string; minutes: number; pages: number; book: BookSummary } // book read longest that day
+export type MonthBook = { book: BookSummary; minutes: number; pages: number; currentPage: number | null; totalPages: number | null }
+export type MonthStats = { month: string; days: MonthDay[]; books: MonthBook[]; totals: { minutes: number; pages: number; sessions: number } }
+
+/** A followed reader with a running timer, for "Reading now" on the home screen. */
+export type ReadingNow = { sessionId: string; startedAt: string; user: UserLite; book: BookSummary; description: string | null }
 
 export type UploadTarget = { uploadUrl: string; publicUrl: string }
