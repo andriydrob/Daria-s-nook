@@ -50,14 +50,15 @@ export function ShelfGrid({ items, label, onStatusChange }: GridProps) {
         <Cell key={book.id}>
           <Link to={`/books/${book.id}`} viewTransition className="flex w-full flex-col items-center gap-1 transition-transform active:-translate-y-1">
             <BookCover title={book.title} author={authorsLine(book.authors)} url={book.coverUrl} className="w-full max-w-28" />
-            {status === 'read' && rating ? <Stars value={rating} size={12} /> : <span className="h-3" />}
+            {status === 'read' && rating ? <Stars value={rating} size={12} /> : !onStatusChange && <span className="h-3" />}
           </Link>
           {onStatusChange && (
             // The phone's own picker (a native select) sits invisibly over a small pill. The select keeps a 16px font:
             // iOS zooms the page into any smaller form field on focus.
-            <div className="relative flex min-h-9 w-full max-w-28 items-center justify-center gap-1 rounded-full border border-line bg-surface px-2 text-xs font-semibold focus-within:ring-2 focus-within:ring-accent">
+            // The arrow is positioned on its own, so the status word stays exactly in the middle of the pill
+            <div className="relative mt-1 mb-2 flex min-h-9 w-full max-w-28 items-center justify-center rounded-full border border-line bg-surface px-5 text-xs font-semibold focus-within:ring-2 focus-within:ring-accent">
               <span className="truncate">{t.shelf.status[status]}</span>
-              <span aria-hidden="true" className="text-ink-muted">▾</span>
+              <span aria-hidden="true" className="absolute right-2.5 text-ink-muted">▾</span>
               <select
                 value={status}
                 onChange={(e) => onStatusChange(book.id, e.target.value as ShelfStatus)}
