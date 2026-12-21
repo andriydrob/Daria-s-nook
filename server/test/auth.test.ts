@@ -72,16 +72,30 @@ describe('auth', () => {
   })
 
   it('rotates the refresh token and revokes every session when an old token is reused', async () => {
+    const refresh = (cookie: string) => app.request('/api/auth/refresh', { method: 'POST', headers: { Cookie: cookie } })
     const first = refreshCookie(await register())
 
-    const refreshed = await app.request('/api/auth/refresh', { method: 'POST', headers: { Cookie: first } })
+    const refreshed = await refresh(first)
     expect(refreshed.status).toBe(200)
     const second = refreshCookie(refreshed)
     expect(second).not.toBe(first)
+    // The successor was used: now a replay of the old token looks like theft
+    const third = refreshCookie(await refresh(second))
 
-    // Replaying the old token looks like theft: it fails, and the newer token stops working too
-    expect((await app.request('/api/auth/refresh', { method: 'POST', headers: { Cookie: first } })).status).toBe(401)
-    expect((await app.request('/api/auth/refresh', { method: 'POST', headers: { Cookie: second } })).status).toBe(401)
+    expect((await refresh(first)).status).toBe(401)
+    expect((await refresh(third)).status).toBe(401) // every session is revoked
+  })
+
+  it('survives a lost refresh answer: the old token works again while its successor is unused', async () => {
+    const refresh = (cookie: string) => app.request('/api/auth/refresh', { method: 'POST', headers: { Cookie: cookie } })
+    const first = refreshCookie(await register())
+    const lost = refreshCookie(await refresh(first)) // the phone never received this one
+
+    const retry = await refresh(first)
+    expect(retry.status).toBe(200)
+    // The phone never had the dropped token, so whoever presents it stole it: every session ends
+    expect((await refresh(lost)).status).toBe(401)
+    expect((await refresh(refreshCookie(retry))).status).toBe(401)
   })
 
   it('logout revokes the refresh token', async () => {

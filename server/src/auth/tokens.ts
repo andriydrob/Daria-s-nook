@@ -2,7 +2,8 @@ import { createHash, randomBytes } from 'node:crypto'
 import { jwtVerify, SignJWT } from 'jose'
 
 export const ACCESS_TOKEN_TTL = '15m'
-export const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000 // 30 days
+// Sliding: every refresh starts a new year, so a reader who opens the app now and then never has to sign in again
+export const REFRESH_TOKEN_TTL_MS = 365 * 24 * 60 * 60 * 1000
 
 const key = (secret: string) => new TextEncoder().encode(secret)
 

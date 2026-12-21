@@ -31,7 +31,9 @@ let refreshing: Promise<AuthResponse | null> | null = null
 
 async function doRefresh(): Promise<AuthResponse | null> {
   const res = await fetch('/api/auth/refresh', { method: 'POST' })
-  if (!res.ok) return null
+  if (res.status === 401) return null // the session is really over
+  // A server hiccup (500, 502 while Vercel wakes up) is not a logout: treat it like being offline
+  if (!res.ok) throw new ApiError(res.status, 'refresh_failed', 'Сервер не відповідає, спробуй ще раз')
   return (await res.json()) as AuthResponse
 }
 
@@ -72,7 +74,10 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   let res = await send(path, options)
 
   if (res.status === 401 && !path.startsWith('/auth/')) {
-    const session = await refreshSession().catch(() => null)
+    // Offline or a server error throws here and keeps the reader signed in; only "session over" (null) logs out
+    const session = await refreshSession().catch((err: unknown) => {
+      throw err instanceof ApiError ? err : new ApiError(0, 'network', 'Немає з’єднання з інтернетом')
+    })
     if (session) {
       onSessionChange(session.user)
       res = await send(path, options)

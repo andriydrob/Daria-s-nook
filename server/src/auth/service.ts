@@ -83,18 +83,23 @@ export async function login(db: Db, input: LoginInput, ip: string): Promise<User
 
 /** Creates a refresh token row and returns the raw token (only its hash is stored). */
 export async function createSession(db: Db, userId: string): Promise<string> {
+  return (await insertToken(db, userId)).token
+}
+
+async function insertToken(db: Db, userId: string) {
   const token = generateRefreshToken()
-  await db.insert(refreshTokens).values({
-    userId,
-    tokenHash: hashToken(token),
-    expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS),
-  })
-  return token
+  const [row] = await db
+    .insert(refreshTokens)
+    .values({ userId, tokenHash: hashToken(token), expiresAt: new Date(Date.now() + REFRESH_TOKEN_TTL_MS) })
+    .returning({ id: refreshTokens.id })
+  return { token, id: row!.id }
 }
 
 /**
  * Rotation: every refresh revokes the used token and issues a new one.
- * If a revoked token comes back, it was stolen (or replayed), so all sessions of that user are revoked.
+ * If a revoked token comes back after its successor was used, it was stolen, so all sessions of that user are revoked.
+ * If the successor was never used, the answer with it got lost (a phone suspending the app mid-request is common):
+ * the old token is accepted once more and the unused successor is dropped.
  */
 export async function rotateSession(db: Db, token: string): Promise<{ user: User; token: string }> {
   const unauthorized = new ApiError(401, 'invalid_session', 'Сесія завершилась, увійди знову')
@@ -102,24 +107,37 @@ export async function rotateSession(db: Db, token: string): Promise<{ user: User
   const [row] = await db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, hashToken(token)))
   if (!row) throw unauthorized
 
-  if (row.revokedAt) {
-    await revokeAllSessions(db, row.userId)
-    throw unauthorized
-  }
   if (row.expiresAt <= new Date()) throw unauthorized
 
-  // The isNull condition makes the revoke atomic: two parallel refreshes can't both succeed with one token
-  const revoked = await db
-    .update(refreshTokens)
-    .set({ revokedAt: new Date() })
-    .where(and(eq(refreshTokens.id, row.id), isNull(refreshTokens.revokedAt)))
-    .returning({ id: refreshTokens.id })
-  if (!revoked.length) throw unauthorized
+  if (row.revokedAt) {
+    // Revoke the successor only if it's still unused; the isNull condition makes this atomic
+    const lostSuccessor = row.replacedById
+      ? await db
+          .update(refreshTokens)
+          .set({ revokedAt: new Date() })
+          .where(and(eq(refreshTokens.id, row.replacedById), isNull(refreshTokens.revokedAt), isNull(refreshTokens.replacedById)))
+          .returning({ id: refreshTokens.id })
+      : []
+    if (!lostSuccessor.length) {
+      await revokeAllSessions(db, row.userId)
+      throw unauthorized
+    }
+  } else {
+    // The isNull condition makes the revoke atomic: two parallel refreshes can't both succeed with one token
+    const revoked = await db
+      .update(refreshTokens)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(refreshTokens.id, row.id), isNull(refreshTokens.revokedAt)))
+      .returning({ id: refreshTokens.id })
+    if (!revoked.length) throw unauthorized
+  }
 
   const [user] = await db.select().from(users).where(eq(users.id, row.userId))
   if (!user) throw unauthorized
 
-  return { user, token: await createSession(db, user.id) }
+  const next = await insertToken(db, user.id)
+  await db.update(refreshTokens).set({ replacedById: next.id }).where(eq(refreshTokens.id, row.id))
+  return { user, token: next.token }
 }
 
 export async function revokeSession(db: Db, token: string) {

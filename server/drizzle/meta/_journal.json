@@ -43,6 +43,13 @@
       "when": 1797851919869,
       "tag": "0005_book_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797854350132,
+      "tag": "0006_refresh_successor",
+      "breakpoints": true
     }
   ]
 }

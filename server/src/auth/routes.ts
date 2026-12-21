@@ -50,7 +50,8 @@ export function authRoutes({ db, jwtSecret, secureCookies }: AppConfig) {
         const { user, token: next } = await rotateSession(db, token)
         return respondWithTokens(c, user, next)
       } catch (err) {
-        clearRefreshCookie(c)
+        // Only a rejected session ends the sign-in; a database hiccup (500) must not log the reader out
+        if (err instanceof ApiError && err.status === 401) clearRefreshCookie(c)
         throw err
       }
     })
