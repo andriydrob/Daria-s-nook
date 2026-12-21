@@ -1,9 +1,11 @@
 import type { ActivityType, ShelfStatus } from '@shared/types'
+import { en, enPatterns } from './en'
+import { lang, locale } from './lang'
 
-// All UI copy lives here. To add English later: create en.ts typed as `Strings` and pick one by locale.
+// All UI copy lives here; en.ts has the same keys in English (its type is checked against this file).
 // Verbs about people use the present tense ("читає", "хоче прочитати"): in Ukrainian it has no gender.
 /** 75 → "1 год 15 хв", 40 → "40 хв" */
-function duration(minutes: number) {
+export function duration(minutes: number) {
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   return h ? `${h} год${m ? ` ${m} хв` : ''}` : `${m} хв`
@@ -12,6 +14,19 @@ function duration(minutes: number) {
 export const uk = {
   appName: "Daria's Nook",
   common: {
+    loading: 'Завантаження',
+    coverAlt: (title: string) => `Обкладинка: ${title}`,
+    unknownAuthor: 'Невідомий автор',
+    genericError: 'Щось пішло не так. Спробуй ще раз',
+    networkError: 'Немає з’єднання з інтернетом',
+    serverDown: 'Сервер не відповідає, спробуй ще раз',
+    justNow: 'щойно',
+    uploadFailed: 'Не вдалося завантажити зображення',
+    imageTypes: 'Підходять лише JPG, PNG або WebP',
+    imageProcess: 'Не вдалося обробити зображення',
+    imageTooBig: 'Зображення завелике, максимум 2 МБ',
+    ratingLabel: (n: number) => `Оцінка ${n} з 5`,
+    stars: (n: number) => `${n} ${plural(n, ['зірка', 'зірки', 'зірок'])}`,
     save: 'Зберегти',
     saving: 'Зберігаю…',
     cancel: 'Скасувати',
@@ -229,6 +244,9 @@ export const uk = {
     edit: 'Редагувати профіль',
     follow: 'Підписатися',
     unfollow: 'Відписатися',
+    requested: 'Запит надіслано',
+    privateTitle: 'Це закритий профіль',
+    privateText: 'Підпишись, і коли запит підтвердять, побачиш полиці та рецензії.',
     followers: 'Підписники',
     following: 'Підписки',
     stats: { read: 'Прочитано', readThisYear: 'Цього року', reading: 'Читає', wantToRead: 'Хоче прочитати' },
@@ -254,6 +272,66 @@ export const uk = {
     deletePassword: 'Для підтвердження введи пароль',
     deleteConfirm: 'Так, видалити',
   },
+  settings: {
+    title: 'Налаштування',
+    open: 'Відкрити налаштування',
+    appearance: 'Теми та вигляд',
+    appearanceHint: '5 палітр, розмір тексту, світла й темна тема',
+    reading: 'Читання',
+    notifications: 'Сповіщення',
+    privacy: 'Приватність',
+    account: 'Акаунт',
+    theme: 'Тема',
+    palette: 'Палітра',
+    palettes: { terracotta: 'Теракота', forest: 'Лісова', lavender: 'Лавандова', sea: 'Морська', berry: 'Ягідна' },
+    textSize: 'Розмір тексту',
+    textSizes: { m: 'Звичайний', l: 'Більший', xl: 'Найбільший' },
+    preview: 'Так виглядатиме текст у Nook: затишно, як у паперовій книжці.',
+    previewButton: 'Кнопка',
+    yearlyGoal: 'Річна ціль',
+    goalValue: (n: number) => `${n} ${plural(n, ['книжка', 'книжки', 'книжок'])}`,
+    goalOff: 'Не задана',
+    goalTitle: 'Скільки книжок прочитати цього року?',
+    goalLabel: 'Книжок на рік',
+    goalHint: 'Прогрес видно в профілі й статистиці',
+    goalRemove: 'Без цілі',
+    goalProgress: (done: number, goal: number) => `${done} з ${goal} книжок цього року`,
+    goalDone: 'Ціль досягнуто! 🎉',
+    language: 'Мова інтерфейсу',
+    languages: { uk: 'Українська', en: 'English' },
+    hideSpoilers: 'Ховати спойлери',
+    hideSpoilersHint: 'Рецензії зі спойлерами розмиті, доки не відкриєш',
+    reminders: 'Нагадування читати',
+    reminderAt: (hour: string) => `Щодня о ${hour}`,
+    reminderHour: 'Коли нагадати',
+    reminderHint: 'Лише якщо сьогодні ще не читала(-в)',
+    friendsActivity: 'Активність друзів',
+    friendsActivityHint: 'Хто почав чи дочитав книжку',
+    recommendations: 'Рекомендації',
+    recommendationsHint: 'Раз на тиждень: книжка, яку оцінили друзі',
+    pushOff: 'Вимкнено',
+    pushEnable: 'Увімкнути сповіщення',
+    pushEnabled: 'Сповіщення на цьому пристрої увімкнені',
+    pushDenied: 'Сповіщення заборонені в налаштуваннях браузера. Дозволь їх для Nook і повернись сюди.',
+    pushUnsupported: 'Цей браузер не вміє push-сповіщення.',
+    pushIos: 'На iPhone сповіщення працюють, коли Nook додано на головний екран: «Поділитися» → «На початковий екран».',
+    pushServerOff: 'Сповіщення ще не налаштовані на сервері.',
+    privateProfile: 'Закритий профіль',
+    privateProfileHint: 'Полиці й рецензії бачать лише підписники, яких ти підтвердиш',
+    requests: 'Запити на підписку',
+    requestsEmpty: 'Нових запитів немає',
+    approve: 'Підтвердити',
+    decline: 'Відхилити',
+    email: 'Пошта',
+    newEmail: 'Нова пошта',
+    password: 'Пароль',
+    changePassword: 'Змінити пароль',
+    currentPassword: 'Поточний пароль',
+    newPassword: 'Новий пароль',
+    passwordHint: 'Щонайменше 8 символів. Інші пристрої вийдуть з акаунта',
+    confirmWithPassword: 'Пароль для підтвердження',
+    saved: 'Збережено ✨',
+  },
   install: {
     title: 'Додай Nook на головний екран',
     text: 'Відкривай свої полиці одним дотиком, навіть без інтернету.',
@@ -262,13 +340,38 @@ export const uk = {
     dismiss: 'Не зараз',
   },
   notFound: { title: 'Ця сторінка загубилась між полицями', action: 'На головну' },
+  // Server and validation messages come in Ukrainian; en.ts maps them to English
+  messages: {} as Record<string, string>,
 } as const
 
 /** Ukrainian plural forms: 1 книга, 2 книги, 5 книг (Intl knows the rules for 11–14, 21, …). */
 export function plural(n: number, [one, few, many]: [string, string, string]) {
-  const rule = new Intl.PluralRules('uk').select(n)
+  const rule = new Intl.PluralRules(locale).select(n)
   return rule === 'one' ? one : rule === 'few' ? few : many
 }
 
-export type Strings = typeof uk
-export const t: Strings = uk
+/** The same shape with plain strings instead of the Ukrainian literals, so English can fill it in. */
+type Widen<T> = T extends string
+  ? string
+  : T extends (...args: infer A) => infer R
+    ? (...args: A) => Widen<R>
+    : T extends readonly (infer U)[]
+      ? readonly Widen<U>[]
+      : T extends object
+        ? { readonly [K in keyof T]: Widen<T[K]> }
+        : T
+
+export type Strings = Widen<typeof uk>
+export const t: Strings = lang === 'en' ? en : uk
+
+/** Translates a message from the server or a shared validation rule; unknown ones stay as they are. */
+export function translateMessage(message: string) {
+  if (lang === 'uk') return message
+  const exact = t.messages[message]
+  if (exact) return exact
+  for (const [pattern, render] of enPatterns) {
+    const match = pattern.exec(message)
+    if (match) return render(...match.slice(1))
+  }
+  return message
+}

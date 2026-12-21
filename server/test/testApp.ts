@@ -7,10 +7,10 @@ import type { Db } from '../src/db/client.js'
 import * as schema from '../src/db/schema.js'
 
 /** Fresh app on an in-memory Postgres (PGlite) with the real migrations applied. No Docker, no Supabase needed. */
-export async function createTestApp() {
+export async function createTestApp(overrides: Partial<Parameters<typeof createApp>[0]> = {}) {
   const db = drizzle(new PGlite(), { schema })
   await migrate(db, { migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url)) })
-  const app = createApp({ db: db as Db, jwtSecret: 'test-secret-that-is-at-least-32-chars-long', secureCookies: false, storage: null, externalApis: false, googleBooksKey: null })
+  const app = createApp({ db: db as Db, jwtSecret: 'test-secret-that-is-at-least-32-chars-long', secureCookies: false, storage: null, externalApis: false, googleBooksKey: null, push: null, cronSecret: null, ...overrides })
   return { app, db }
 }
 

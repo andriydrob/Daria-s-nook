@@ -32,6 +32,15 @@ export const users = pgTable(
     bio: text('bio').notNull().default(''),
     avatarUrl: text('avatar_url'),
     passwordHash: text('password_hash').notNull(), // never leaves the server, see toPublicUser
+    // Settings (see Settings screen)
+    yearlyGoal: smallint('yearly_goal'), // books per year; null = no goal
+    hideSpoilers: boolean('hide_spoilers').notNull().default(true),
+    isPrivate: boolean('is_private').notNull().default(false), // followers need approval, shelves hidden from others
+    language: text('language').notNull().default('uk'),
+    timeZone: text('time_zone').notNull().default('Europe/Kyiv'), // for "remind me at 21:00"
+    reminderHour: smallint('reminder_hour'), // local hour 0–23; null = no reminder
+    notifyFriends: boolean('notify_friends').notNull().default(true),
+    notifyRecommendations: boolean('notify_recommendations').notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('users_email_unique').on(t.email), uniqueIndex('users_username_unique').on(t.username)],
@@ -178,6 +187,8 @@ export const follows = pgTable(
   {
     followerId: userRef('follower_id'),
     followeeId: userRef('followee_id'),
+    // false = a request to a private profile, waiting for the owner's approval
+    accepted: boolean('accepted').notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [
@@ -228,3 +239,17 @@ export const readingSessions = pgTable(
 ).enableRLS()
 
 export type User = typeof users.$inferSelect
+
+/** Web Push subscriptions: one per device/browser where the reader allowed notifications. */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: id(),
+    userId: userRef(),
+    endpoint: text('endpoint').notNull(), // the push service URL (unique per device)
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('push_subscriptions_endpoint_unique').on(t.endpoint), index('push_subscriptions_user_idx').on(t.userId)],
+).enableRLS()

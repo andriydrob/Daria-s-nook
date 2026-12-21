@@ -6,7 +6,7 @@ import { books, follows, readingSessions, userBooks, users } from '../db/schema.
 import { ApiError } from '../lib/errors.js'
 import { upsertShelfEntry } from '../shelf/service.js'
 import type { ActiveSession, BookReading, MonthStats, ReadingNow, ReadingSession } from '../shared/types.js'
-import { userLiteColumns } from '../users/service.js'
+import { acceptedFolloweesOf, userLiteColumns } from '../users/service.js'
 
 /** A timer left running overnight would ruin the stats: a session counts for at most this long. */
 export const MAX_SESSION_MS = 8 * 60 * 60 * 1000
@@ -238,7 +238,7 @@ export async function getMonthStats(db: Db, userId: string, month: string, tz: s
 
 /** Followed readers whose timer is running right now. */
 export async function getReadingNow(db: Db, userId: string): Promise<ReadingNow[]> {
-  const followees = db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, userId))
+  const followees = db.select({ id: follows.followeeId }).from(follows).where(acceptedFolloweesOf(userId))
   const rows = await db
     .select({ sessionId: readingSessions.id, startedAt: readingSessions.startedAt, pausedSeconds: readingSessions.pausedSeconds, user: userLiteColumns, book: bookSummaryColumns, description: books.description })
     .from(readingSessions)

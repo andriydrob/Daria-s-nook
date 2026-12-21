@@ -3,6 +3,7 @@ import type { AuthResponse, Me } from '@shared/types'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, ApiError, refreshSession, setAccessToken, subscribeToSession } from '../api/client'
+import { lang, setLanguage } from '../i18n/lang'
 import { API_CACHE } from '../lib/offline'
 import { AuthContext, type AuthState } from './AuthContext'
 
@@ -12,7 +13,9 @@ const saveUser = (user: Me | null) =>
   user ? localStorage.setItem(USER_KEY, JSON.stringify(user)) : localStorage.removeItem(USER_KEY)
 const savedUser = (): Me | null => {
   try {
-    return JSON.parse(localStorage.getItem(USER_KEY) ?? 'null') as Me | null
+    const user = JSON.parse(localStorage.getItem(USER_KEY) ?? 'null') as Me | null
+    // Saved by an older version without settings: treat as unknown rather than crash the Settings screen
+    return user?.settings ? user : null
   } catch {
     return null
   }
@@ -27,6 +30,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUserState(next)
     setStatus(next ? 'signedIn' : 'signedOut')
     saveUser(next)
+    // The language is part of the account: signing in on a new device switches the app to it (one reload)
+    if (next && next.settings.language !== lang) setLanguage(next.settings.language)
   }, [])
 
   const clearLocalData = useCallback(() => {

@@ -7,10 +7,23 @@ import { clearRefreshCookie } from '../auth/routes.js'
 import { toMe } from '../auth/service.js'
 import { bookNotes, users } from '../db/schema.js'
 import { ApiError, parseBody } from '../lib/errors.js'
-import { deleteAccountSchema, updateProfileSchema } from '../shared/schemas.js'
+import { checkTimeZone } from '../reading/service.js'
+import { changeEmailSchema, deleteAccountSchema, settingsSchema, updateProfileSchema } from '../shared/schemas.js'
 import { listShelf, parseSort, parseStatus } from '../shelf/service.js'
 import { deleteUpload, isOwnUpload } from '../uploads/storage.js'
-import { findUserByUsername, follow, getProfile, listFollows, searchUsers, unfollow } from './service.js'
+import {
+  acceptAllRequests,
+  answerRequest,
+  assertCanSeeProfile,
+  countPendingRequests,
+  findUserByUsername,
+  follow,
+  getProfile,
+  listFollows,
+  listRequests,
+  searchUsers,
+  unfollow,
+} from './service.js'
 
 export function userRoutes({ db, storage }: AppConfig) {
   const loadMe = async (userId: string) => {
@@ -22,7 +35,39 @@ export function userRoutes({ db, storage }: AppConfig) {
   return (
     new Hono<AppEnv>()
       // ── The signed-in user ──
-      .get('/me', async (c) => c.json(toMe(await loadMe(authUserId(c)))))
+      .get('/me', async (c) => {
+        const me = await loadMe(authUserId(c))
+        return c.json(toMe(me, await countPendingRequests(db, me.id)))
+      })
+      .patch('/me/settings', async (c) => {
+        const me = await loadMe(authUserId(c))
+        const input = await parseBody(c, settingsSchema)
+        if (input.timeZone) checkTimeZone(input.timeZone)
+        const [updated] = await db.update(users).set(input).where(eq(users.id, me.id)).returning()
+        if (me.isPrivate && input.isPrivate === false) await acceptAllRequests(db, me.id)
+        return c.json(toMe(updated!, await countPendingRequests(db, me.id)))
+      })
+      // Password re-check: a session left open on someone else's phone mustn't be enough to take the account
+      .patch('/me/email', async (c) => {
+        const me = await loadMe(authUserId(c))
+        const { email, password } = await parseBody(c, changeEmailSchema)
+        if (!(await verifyPassword(me.passwordHash, password))) {
+          throw new ApiError(403, 'wrong_password', 'Пароль не підходить', { password: 'Пароль не підходить' })
+        }
+        const [taken] = await db.select({ id: users.id }).from(users).where(eq(users.email, email))
+        if (taken && taken.id !== me.id) throw new ApiError(409, 'already_exists', 'Цей email уже зареєстрований', { email: 'Цей email уже зареєстрований' })
+        const [updated] = await db.update(users).set({ email }).where(eq(users.id, me.id)).returning()
+        return c.json(toMe(updated!, await countPendingRequests(db, me.id)))
+      })
+      .get('/me/requests', async (c) => c.json(await listRequests(db, authUserId(c))))
+      .post('/me/requests/:username', async (c) => {
+        await answerRequest(db, authUserId(c), await findUserByUsername(db, c.req.param('username')), true)
+        return c.body(null, 204)
+      })
+      .delete('/me/requests/:username', async (c) => {
+        await answerRequest(db, authUserId(c), await findUserByUsername(db, c.req.param('username')), false)
+        return c.body(null, 204)
+      })
       .patch('/me', async (c) => {
         const me = await loadMe(authUserId(c))
         const input = await parseBody(c, updateProfileSchema)
@@ -31,7 +76,7 @@ export function userRoutes({ db, storage }: AppConfig) {
         }
         const [updated] = await db.update(users).set(input).where(eq(users.id, me.id)).returning()
         if (me.avatarUrl !== input.avatarUrl) await deleteUpload(storage, 'avatars', me.id, me.avatarUrl)
-        return c.json(toMe(updated!))
+        return c.json(toMe(updated!, await countPendingRequests(db, me.id)))
       })
       // Account deletion (App Store requirement). Password re-check so a stolen session alone can't do it.
       .delete('/me', async (c) => {
@@ -64,12 +109,16 @@ export function userRoutes({ db, storage }: AppConfig) {
       })
       .get('/users/:username/shelf', async (c) => {
         const user = await findUserByUsername(db, c.req.param('username'))
+        await assertCanSeeProfile(db, user, c.var.userId)
         // Notes are private: they are only returned on the owner's own /shelf
         const items = await listShelf(db, user.id, { status: parseStatus(c.req.query('status')), sort: parseSort(c.req.query('sort')) })
         return c.json(items.map((item) => ({ ...item, note: null })))
       })
-      .get('/users/:username/followers', async (c) => c.json(await listFollows(db, await findUserByUsername(db, c.req.param('username')), 'followers')))
-      .get('/users/:username/following', async (c) => c.json(await listFollows(db, await findUserByUsername(db, c.req.param('username')), 'following')))
+      .get('/users/:username/:direction{followers|following}', async (c) => {
+        const user = await findUserByUsername(db, c.req.param('username'))
+        await assertCanSeeProfile(db, user, c.var.userId)
+        return c.json(await listFollows(db, user, c.req.param('direction') as 'followers' | 'following'))
+      })
       .post('/users/:username/follow', async (c) => {
         await follow(db, authUserId(c), await findUserByUsername(db, c.req.param('username')))
         return c.body(null, 204)

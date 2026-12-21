@@ -14,7 +14,21 @@ export type PublicUser = {
 export type UserLite = Pick<PublicUser, 'id' | 'username' | 'displayName' | 'avatarUrl'>
 
 /** The signed-in user's own data. */
-export type Me = PublicUser & { email: string }
+export type Language = 'uk' | 'en'
+
+/** The reader's own settings (Settings screen). */
+export type UserSettings = {
+  yearlyGoal: number | null
+  hideSpoilers: boolean
+  isPrivate: boolean
+  language: Language
+  timeZone: string
+  reminderHour: number | null
+  notifyFriends: boolean
+  notifyRecommendations: boolean
+}
+
+export type Me = PublicUser & { email: string; settings: UserSettings; pendingRequests: number }
 
 export type AuthResponse = { accessToken: string; user: Me }
 
@@ -81,6 +95,11 @@ export type Profile = {
   followingCount: number
   isMe: boolean
   isFollowing: boolean
+  /** Asked to follow a private profile, waiting for approval */
+  requested: boolean
+  isPrivate: boolean
+  /** False for a private profile the viewer doesn't follow: shelves and activity stay hidden */
+  canSeeShelves: boolean
 }
 
 export type Review = {

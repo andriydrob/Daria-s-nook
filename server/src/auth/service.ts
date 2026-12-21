@@ -11,7 +11,8 @@ export const MAX_FAILED_LOGINS = 5
 const FAILED_LOGIN_WINDOW_MS = 15 * 60 * 1000
 
 /** The only place a DB user becomes an API object: explicit fields, so password_hash can't leak by accident. */
-export const toMe = (u: User): Me => ({
+/** `pendingRequests`: follow requests waiting for approval (only private profiles get them). */
+export const toMe = (u: User, pendingRequests = 0): Me => ({
   id: u.id,
   email: u.email,
   username: u.username,
@@ -19,6 +20,17 @@ export const toMe = (u: User): Me => ({
   bio: u.bio,
   avatarUrl: u.avatarUrl,
   createdAt: u.createdAt.toISOString(),
+  settings: {
+    yearlyGoal: u.yearlyGoal,
+    hideSpoilers: u.hideSpoilers,
+    isPrivate: u.isPrivate,
+    language: u.language === 'en' ? 'en' : 'uk',
+    timeZone: u.timeZone,
+    reminderHour: u.reminderHour,
+    notifyFriends: u.notifyFriends,
+    notifyRecommendations: u.notifyRecommendations,
+  },
+  pendingRequests,
 })
 
 const isUniqueViolation = (err: unknown): boolean => {

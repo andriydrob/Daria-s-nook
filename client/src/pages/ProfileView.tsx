@@ -1,15 +1,32 @@
-import type { ShelfItem } from '@shared/types'
+import type { Profile, ShelfItem } from '@shared/types'
 import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { endpoints, keys } from '../api/endpoints'
+import { useAuth } from '../auth/AuthContext'
 import { Avatar } from '../components/Avatar'
+import { LockIcon } from '../components/icons'
 import { BookCover } from '../components/BookCover'
 import { ErrorState } from '../components/ErrorState'
 import { Shelf } from '../components/Shelf'
 import { Skeleton } from '../components/Skeleton'
 import { t } from '../i18n/uk'
 import { authorsLine, formatDate } from '../lib/format'
+
+/** The yearly goal from Settings, as a progress bar on your own profile. */
+function GoalProgress({ done, goal }: { done: number; goal: number }) {
+  return (
+    <Link to="/settings" viewTransition className="mx-5 flex flex-col gap-2 rounded-card bg-surface p-4 shadow-soft">
+      <span className="flex justify-between gap-2 text-sm">
+        <span className="font-semibold">{t.settings.yearlyGoal}</span>
+        <span className="text-ink-muted">{done >= goal ? t.settings.goalDone : t.settings.goalProgress(done, goal)}</span>
+      </span>
+      <span role="progressbar" aria-valuemin={0} aria-valuemax={goal} aria-valuenow={Math.min(done, goal)} aria-valuetext={t.settings.goalProgress(done, goal)} className="block h-2.5 overflow-hidden rounded-full bg-surface-2">
+        <span className="block h-full rounded-full bg-forest" style={{ width: `${Math.min(100, (done / goal) * 100)}%` }} />
+      </span>
+    </Link>
+  )
+}
 
 function ShelfPreview({ title, items }: { title: string; items: ShelfItem[] }) {
   if (!items.length) return null
@@ -28,9 +45,11 @@ function ShelfPreview({ title, items }: { title: string; items: ShelfItem[] }) {
 }
 
 /** Shared body of /profile and /u/:username. `action` = follow button or edit link. */
-export function ProfileView({ username, action }: { username: string; action?: (isMe: boolean, isFollowing: boolean) => ReactNode }) {
-  const profile = useQuery({ queryKey: keys.profile(username), queryFn: () => endpoints.profile(username) })
-  const shelf = useQuery({ queryKey: keys.userShelf(username), queryFn: () => endpoints.userShelf(username) })
+export function ProfileView({ username, action }: { username: string; action?: (profile: Profile) => ReactNode }) {
+  const { status, user: me } = useAuth()
+  // Wait for the session: what a private profile shows depends on who is looking
+  const profile = useQuery({ queryKey: keys.profile(username), queryFn: () => endpoints.profile(username), enabled: status !== 'loading' })
+  const shelf = useQuery({ queryKey: keys.userShelf(username), queryFn: () => endpoints.userShelf(username), enabled: !!profile.data?.canSeeShelves })
 
   if (profile.isPending) {
     return (
@@ -42,7 +61,8 @@ export function ProfileView({ username, action }: { username: string; action?: (
   }
   if (profile.isError) return <ErrorState error={profile.error} onRetry={() => profile.refetch()} />
 
-  const { user, stats } = profile.data
+  const { user, stats, canSeeShelves } = profile.data
+  const goal = profile.data.isMe ? me?.settings.yearlyGoal : null
   const reading = shelf.data?.filter((i) => i.status === 'reading') ?? []
   const read = shelf.data?.filter((i) => i.status === 'read') ?? []
   const statItems = [
@@ -62,14 +82,22 @@ export function ProfileView({ username, action }: { username: string; action?: (
         </div>
         {user.bio && <p className="max-w-sm leading-relaxed whitespace-pre-line">{user.bio}</p>}
         <div className="flex gap-2 text-sm">
-          <Link to={`/u/${user.username}/followers`} viewTransition className="min-h-11 content-center rounded-full px-3 active:bg-surface-2">
-            <strong>{profile.data.followersCount}</strong> <span className="text-ink-muted">{t.profile.followers}</span>
-          </Link>
-          <Link to={`/u/${user.username}/following`} viewTransition className="min-h-11 content-center rounded-full px-3 active:bg-surface-2">
-            <strong>{profile.data.followingCount}</strong> <span className="text-ink-muted">{t.profile.following}</span>
-          </Link>
+          {(['followers', 'following'] as const).map((direction) => {
+            const content = (
+              <>
+                <strong>{direction === 'followers' ? profile.data.followersCount : profile.data.followingCount}</strong>{' '}
+                <span className="text-ink-muted">{t.profile[direction]}</span>
+              </>
+            )
+            // A private profile hides who follows whom: the counts stay, the lists don't open
+            return canSeeShelves ? (
+              <Link key={direction} to={`/u/${user.username}/${direction}`} viewTransition className="min-h-11 content-center rounded-full px-3 active:bg-surface-2">{content}</Link>
+            ) : (
+              <span key={direction} className="min-h-11 content-center px-3">{content}</span>
+            )
+          })}
         </div>
-        {action?.(profile.data.isMe, profile.data.isFollowing)}
+        {action?.(profile.data)}
         <p className="text-xs text-ink-muted">{t.profile.since(formatDate(user.createdAt, { month: 'long', year: 'numeric' }))}</p>
       </section>
 
@@ -81,6 +109,16 @@ export function ProfileView({ username, action }: { username: string; action?: (
           </div>
         ))}
       </dl>
+
+      {goal ? <GoalProgress done={stats.readThisYear} goal={goal} /> : null}
+
+      {!canSeeShelves && (
+        <section className="mx-5 flex flex-col items-center gap-2 rounded-card bg-surface p-6 text-center shadow-soft">
+          <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-forest-soft text-forest"><LockIcon className="size-6" /></span>
+          <h2 className="text-lg font-semibold">{t.profile.privateTitle}</h2>
+          <p className="max-w-xs text-ink-muted">{t.profile.privateText}</p>
+        </section>
+      )}
 
       <ShelfPreview title={t.profile.nowReading} items={reading} />
       <ShelfPreview title={t.profile.recentlyRead} items={read} />

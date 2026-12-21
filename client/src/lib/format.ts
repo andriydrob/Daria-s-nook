@@ -1,4 +1,7 @@
-const relative = new Intl.RelativeTimeFormat('uk', { numeric: 'auto' })
+import { locale } from '../i18n/lang'
+import { t } from '../i18n/uk'
+
+const relative = new Intl.RelativeTimeFormat(locale, { numeric: 'auto' })
 const steps: [Intl.RelativeTimeFormatUnit, number][] = [
   ['year', 365 * 24 * 3600],
   ['month', 30 * 24 * 3600],
@@ -14,11 +17,11 @@ export function timeAgo(iso: string): string {
   for (const [unit, size] of steps) {
     if (Math.abs(seconds) >= size) return relative.format(Math.round(seconds / size), unit)
   }
-  return 'щойно'
+  return t.common.justNow
 }
 
 export const formatDate = (iso: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long', year: 'numeric' }) =>
-  new Intl.DateTimeFormat('uk', options).format(new Date(iso))
+  new Intl.DateTimeFormat(locale, options).format(new Date(iso))
 
 /** Seconds → "0:12:05", like a stopwatch */
 export function stopwatch(totalSeconds: number) {
@@ -29,4 +32,4 @@ export function stopwatch(totalSeconds: number) {
 /** Local calendar date "2026-12-21" of an ISO timestamp (the user's own day, not UTC). */
 export const localDay = (iso: string | Date) => new Date(iso).toLocaleDateString('en-CA')
 
-export const authorsLine = (authors: string[]) => authors.join(', ') || 'Невідомий автор'
+export const authorsLine = (authors: string[]) => authors.join(', ') || t.common.unknownAuthor

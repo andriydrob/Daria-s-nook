@@ -1,3 +1,4 @@
+import { t } from '../i18n/uk'
 import { useId, useState, type ReactNode } from 'react'
 import { uploadImage, type Bucket } from '../lib/images'
 
@@ -18,7 +19,7 @@ export function ImagePicker({ bucket, label, onUploaded, children }: Props) {
     try {
       onUploaded(await uploadImage(bucket, file))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не вдалося завантажити')
+      setError(err instanceof Error ? err.message : t.common.uploadFailed)
     } finally {
       setBusy(false)
     }

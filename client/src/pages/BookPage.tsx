@@ -179,8 +179,9 @@ function Reviews({ book }: { book: BookDetails }) {
 
 function ReviewCard({ review, bookId, canLike, actions }: { review: Review; bookId: string; canLike: boolean; actions?: React.ReactNode }) {
   const queryClient = useQueryClient()
-  // Your own review (actions present) is never hidden from you
-  const [revealed, setRevealed] = useState(!review.spoiler || !!actions)
+  const { user } = useAuth()
+  // Your own review (actions present) is never hidden; guests get the safe default (hidden)
+  const [revealed, setRevealed] = useState(!review.spoiler || !!actions || user?.settings.hideSpoilers === false)
   const like = useMutation({
     mutationFn: (liked: boolean) => endpoints.setLike(review.id, liked),
     // Optimistic update: the heart reacts instantly, rolls back if the request fails

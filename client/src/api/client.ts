@@ -1,4 +1,5 @@
 import type { ApiErrorBody, AuthResponse, Me } from '@shared/types'
+import { t, translateMessage } from '../i18n/uk'
 
 /** Error thrown for any failed request. `status` 0 = no connection. */
 export class ApiError extends Error {
@@ -7,10 +8,11 @@ export class ApiError extends Error {
   readonly fields: Record<string, string>
 
   constructor(status: number, code: string, message: string, fields: Record<string, string> = {}) {
-    super(message)
+    // The server speaks Ukrainian; in English mode its messages are mapped to English here, once
+    super(translateMessage(message))
     this.status = status
     this.code = code
-    this.fields = fields
+    this.fields = Object.fromEntries(Object.entries(fields).map(([field, text]) => [field, translateMessage(text)]))
   }
 }
 
@@ -33,7 +35,7 @@ async function doRefresh(): Promise<AuthResponse | null> {
   const res = await fetch('/api/auth/refresh', { method: 'POST' })
   if (res.status === 401) return null // the session is really over
   // A server hiccup (500, 502 while Vercel wakes up) is not a logout: treat it like being offline
-  if (!res.ok) throw new ApiError(res.status, 'refresh_failed', 'Сервер не відповідає, спробуй ще раз')
+  if (!res.ok) throw new ApiError(res.status, 'refresh_failed', t.common.serverDown)
   return (await res.json()) as AuthResponse
 }
 
@@ -65,7 +67,7 @@ async function send(path: string, { method = 'GET', body, signal }: Options) {
     return await fetch(`/api${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal })
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') throw err
-    throw new ApiError(0, 'network', 'Немає з’єднання з інтернетом')
+    throw new ApiError(0, 'network', t.common.networkError)
   }
 }
 
@@ -73,10 +75,11 @@ async function send(path: string, { method = 'GET', body, signal }: Options) {
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   let res = await send(path, options)
 
-  if (res.status === 401 && !path.startsWith('/auth/')) {
+  // Login/register/refresh answer 401 for wrong credentials, not for an expired token: never retry those
+  if (res.status === 401 && !/^\/auth\/(login|register|refresh)/.test(path)) {
     // Offline or a server error throws here and keeps the reader signed in; only "session over" (null) logs out
     const session = await refreshSession().catch((err: unknown) => {
-      throw err instanceof ApiError ? err : new ApiError(0, 'network', 'Немає з’єднання з інтернетом')
+      throw err instanceof ApiError ? err : new ApiError(0, 'network', t.common.networkError)
     })
     if (session) {
       onSessionChange(session.user)
@@ -90,7 +93,7 @@ export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const data: unknown = await res.json().catch(() => null)
   if (!res.ok) {
     const error = (data as ApiErrorBody | null)?.error
-    throw new ApiError(res.status, error?.code ?? 'unknown', error?.message ?? 'Щось пішло не так', error?.fields)
+    throw new ApiError(res.status, error?.code ?? 'unknown', error?.message ?? t.common.genericError, error?.fields)
   }
   return data as T
 }

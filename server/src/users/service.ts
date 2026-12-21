@@ -36,21 +36,75 @@ export async function getProfile(db: Db, user: User, viewerId: string | undefine
       })
       .from(userBooks)
       .where(eq(userBooks.userId, user.id)),
-    db.select({ n: count() }).from(follows).where(eq(follows.followeeId, user.id)),
-    db.select({ n: count() }).from(follows).where(eq(follows.followerId, user.id)),
+    db.select({ n: count() }).from(follows).where(and(eq(follows.followeeId, user.id), eq(follows.accepted, true))),
+    db.select({ n: count() }).from(follows).where(and(eq(follows.followerId, user.id), eq(follows.accepted, true))),
     viewerId
-      ? db.select({ n: count() }).from(follows).where(and(eq(follows.followerId, viewerId), eq(follows.followeeId, user.id)))
-      : [{ n: 0 }],
+      ? db.select({ accepted: follows.accepted }).from(follows).where(and(eq(follows.followerId, viewerId), eq(follows.followeeId, user.id)))
+      : [],
   ])
+  const isMe = viewerId === user.id
+  const isFollowing = viewerFollows?.accepted === true
+  const canSeeShelves = !user.isPrivate || isMe || isFollowing
 
   return {
     user: toPublicUser(user),
+    // A closed profile still shows its counts (like Instagram), not what's on the shelves
     stats: stats ?? { read: 0, readThisYear: 0, reading: 0, wantToRead: 0 },
     followersCount: followers?.n ?? 0,
     followingCount: following?.n ?? 0,
-    isMe: viewerId === user.id,
-    isFollowing: (viewerFollows?.n ?? 0) > 0,
+    isMe,
+    isFollowing,
+    requested: viewerFollows?.accepted === false,
+    isPrivate: user.isPrivate,
+    canSeeShelves,
   }
+}
+
+/** Whether `viewerId` may see this reader's shelves, follow lists and activity. */
+export async function canSeeProfile(db: Db, user: User, viewerId: string | undefined) {
+  if (!user.isPrivate || viewerId === user.id) return true
+  if (!viewerId) return false
+  const [row] = await db
+    .select({ accepted: follows.accepted })
+    .from(follows)
+    .where(and(eq(follows.followerId, viewerId), eq(follows.followeeId, user.id)))
+  return row?.accepted === true
+}
+
+export async function assertCanSeeProfile(db: Db, user: User, viewerId: string | undefined) {
+  if (!(await canSeeProfile(db, user, viewerId))) throw new ApiError(403, 'private_profile', 'Це закритий профіль. Підпишись, щоб бачити полиці')
+}
+
+/** Follows that count: a request to a private profile isn't one until it's approved. */
+export const acceptedFolloweesOf = (userId: string) =>
+  and(eq(follows.followerId, userId), eq(follows.accepted, true))
+
+export async function countPendingRequests(db: Db, userId: string) {
+  const [row] = await db.select({ n: count() }).from(follows).where(and(eq(follows.followeeId, userId), eq(follows.accepted, false)))
+  return row?.n ?? 0
+}
+
+export async function listRequests(db: Db, userId: string): Promise<UserLite[]> {
+  return db
+    .select(userLiteColumns)
+    .from(follows)
+    .innerJoin(users, eq(users.id, follows.followerId))
+    .where(and(eq(follows.followeeId, userId), eq(follows.accepted, false)))
+    .orderBy(sql`${follows.createdAt} desc`)
+    .limit(200)
+}
+
+export async function answerRequest(db: Db, userId: string, follower: User, approve: boolean) {
+  const match = and(eq(follows.followerId, follower.id), eq(follows.followeeId, userId), eq(follows.accepted, false))
+  const changed = approve
+    ? await db.update(follows).set({ accepted: true }).where(match).returning({ id: follows.followerId })
+    : await db.delete(follows).where(match).returning({ id: follows.followerId })
+  if (!changed.length) throw new ApiError(404, 'request_not_found', 'Запит уже оброблено')
+}
+
+/** Opening a closed profile approves everyone who was waiting: they asked, and it's public now anyway. */
+export async function acceptAllRequests(db: Db, userId: string) {
+  await db.update(follows).set({ accepted: true }).where(and(eq(follows.followeeId, userId), eq(follows.accepted, false)))
 }
 
 export async function searchUsers(db: Db, text: string): Promise<UserLite[]> {
@@ -66,8 +120,8 @@ export async function searchUsers(db: Db, text: string): Promise<UserLite[]> {
 
 export async function follow(db: Db, followerId: string, followee: User) {
   if (followerId === followee.id) throw new ApiError(400, 'cannot_follow_self', 'Підписатися на себе не вийде 🙂')
-  // Following twice is not an error: the end state is the same
-  await db.insert(follows).values({ followerId, followeeId: followee.id }).onConflictDoNothing()
+  // Following twice is not an error: the end state is the same. A private profile gets a request instead.
+  await db.insert(follows).values({ followerId, followeeId: followee.id, accepted: !followee.isPrivate }).onConflictDoNothing()
 }
 
 export async function unfollow(db: Db, followerId: string, followee: User) {
@@ -82,7 +136,7 @@ export async function listFollows(db: Db, user: User, direction: 'followers' | '
     .select(userLiteColumns)
     .from(follows)
     .innerJoin(users, eq(users.id, otherColumn))
-    .where(eq(matchColumn, user.id))
+    .where(and(eq(matchColumn, user.id), eq(follows.accepted, true)))
     .orderBy(sql`${follows.createdAt} desc`)
     .limit(200)
 }

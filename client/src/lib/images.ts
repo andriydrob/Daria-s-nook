@@ -1,3 +1,4 @@
+import { t } from '../i18n/uk'
 import { endpoints } from '../api/endpoints'
 
 const ALLOWED = ['image/jpeg', 'image/png', 'image/webp']
@@ -11,7 +12,7 @@ const toBlob = (canvas: HTMLCanvasElement, type: string) =>
  * isn't supported). A 5 MB phone photo becomes ~50 KB: faster upload, less storage, and EXIF data is dropped.
  */
 export async function compressImage(file: File, maxSize = 512): Promise<Blob> {
-  if (!ALLOWED.includes(file.type)) throw new Error('Підходять лише JPG, PNG або WebP')
+  if (!ALLOWED.includes(file.type)) throw new Error(t.common.imageTypes)
 
   const bitmap = await createImageBitmap(file) // applies EXIF rotation in modern browsers
   const scale = Math.min(1, maxSize / Math.max(bitmap.width, bitmap.height))
@@ -24,8 +25,8 @@ export async function compressImage(file: File, maxSize = 512): Promise<Blob> {
   let blob = await toBlob(canvas, 'image/webp')
   // Older Safari silently returns PNG for unsupported WebP: fall back to JPEG
   if (!blob || blob.type !== 'image/webp') blob = await toBlob(canvas, 'image/jpeg')
-  if (!blob) throw new Error('Не вдалося обробити зображення')
-  if (blob.size > MAX_UPLOAD_BYTES) throw new Error('Зображення завелике, максимум 2 МБ')
+  if (!blob) throw new Error(t.common.imageProcess)
+  if (blob.size > MAX_UPLOAD_BYTES) throw new Error(t.common.imageTooBig)
   return blob
 }
 
@@ -36,6 +37,6 @@ export async function uploadImage(bucket: Bucket, file: File, maxSize = 512): Pr
   const blob = await compressImage(file, maxSize)
   const { uploadUrl, publicUrl } = await endpoints.signUpload(bucket, blob.type)
   const res = await fetch(uploadUrl, { method: 'PUT', body: blob, headers: { 'Content-Type': blob.type } })
-  if (!res.ok) throw new Error('Не вдалося завантажити зображення')
+  if (!res.ok) throw new Error(t.common.uploadFailed)
   return publicUrl
 }

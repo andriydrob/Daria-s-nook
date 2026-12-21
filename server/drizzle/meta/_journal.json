@@ -50,6 +50,13 @@
       "when": 1797854350132,
       "tag": "0006_refresh_successor",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797879378327,
+      "tag": "0007_settings_privacy_push",
+      "breakpoints": true
     }
   ]
 }

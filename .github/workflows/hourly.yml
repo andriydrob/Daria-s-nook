@@ -1,0 +1,20 @@
+# Runs the hourly notification job: reading reminders, friends' digest, weekly recommendations.
+# Vercel's free plan allows cron only once a day, GitHub Actions can run every hour for free.
+# Needs repository secrets CRON_SECRET (same as on Vercel) and APP_URL (e.g. https://daria-s-nook.vercel.app).
+name: Hourly notifications
+
+on:
+  schedule:
+    - cron: '5 * * * *' # minute 5 of every hour; GitHub may start it a few minutes late
+  workflow_dispatch: # "Run workflow" button for a manual test
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Call the notification job
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ secrets.APP_URL }}
+        run: curl --fail-with-body --silent --show-error --max-time 120 -H "X-Cron-Secret: $CRON_SECRET" "$APP_URL/api/push/cron"

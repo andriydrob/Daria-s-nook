@@ -15,8 +15,15 @@ const env = z
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
     // Optional: Google Books works without a key too, but with a small shared quota
     GOOGLE_BOOKS_API_KEY: z.string().min(1).optional(),
+    // Web Push: generate with `npx web-push generate-vapid-keys`; without them notifications are off
+    VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+    VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+    VAPID_SUBJECT: z.string().min(1).default('mailto:hello@daria-s-nook.vercel.app'),
+    // The hourly scheduler sends it in the X-Cron-Secret header
+    CRON_SECRET: z.string().min(32).optional(),
   })
-  .parse(process.env)
+  // An empty line like "VAPID_SUBJECT=" from .env.example means "not set", not an invalid value
+  .parse(Object.fromEntries(Object.entries(process.env).filter(([, value]) => value !== '')))
 
 export const config = {
   databaseUrl: env.DATABASE_URL,
@@ -28,4 +35,9 @@ export const config = {
       ? { url: env.SUPABASE_URL.replace(/\/$/, ''), serviceKey: env.SUPABASE_SERVICE_ROLE_KEY }
       : null,
   googleBooksKey: env.GOOGLE_BOOKS_API_KEY ?? null,
+  push:
+    env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY
+      ? { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT }
+      : null,
+  cronSecret: env.CRON_SECRET ?? null,
 }

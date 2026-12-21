@@ -5,7 +5,7 @@ import { authUserId } from '../auth/middleware.js'
 import { bookSummaryColumns, toBookSummary } from '../books/service.js'
 import { activities, books, follows, reviews, users } from '../db/schema.js'
 import type { FeedItem, Page } from '../shared/types.js'
-import { userLiteColumns } from '../users/service.js'
+import { acceptedFolloweesOf, userLiteColumns } from '../users/service.js'
 
 const PAGE_SIZE = 20
 
@@ -27,7 +27,7 @@ export function feedRoutes({ db }: AppConfig) {
   return new Hono<AppEnv>().get('/', async (c) => {
     const userId = authUserId(c)
     const cursor = decodeCursor(c.req.query('cursor'))
-    const followees = db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, userId))
+    const followees = db.select({ id: follows.followeeId }).from(follows).where(acceptedFolloweesOf(userId))
 
     const rows = await db
       .select({

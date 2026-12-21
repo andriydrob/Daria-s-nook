@@ -1,6 +1,8 @@
 import type { BookInput, ShelfEntryInput, UpdateProfileInput } from '@shared/schemas'
 import type {
   ActiveSession,
+  AuthResponse,
+  UserSettings,
   BookNote,
   BookDetails,
   BookReading,
@@ -47,6 +49,18 @@ export const endpoints = {
 
   updateMe: (input: UpdateProfileInput) => api<Me>('/me', { method: 'PATCH', body: input }),
   deleteMe: (password: string) => api<void>('/me', { method: 'DELETE', body: { password } }),
+  updateSettings: (settings: Partial<UserSettings>) => api<Me>('/me/settings', { method: 'PATCH', body: settings }),
+  changeEmail: (email: string, password: string) => api<Me>('/me/email', { method: 'PATCH', body: { email, password } }),
+  // Answers with a fresh session: the server signs out every other device
+  changePassword: (currentPassword: string, newPassword: string) =>
+    api<AuthResponse>('/auth/password', { method: 'POST', body: { currentPassword, newPassword } }),
+  followRequests: () => api<UserLite[]>('/me/requests'),
+  answerRequest: (username: string, approve: boolean) =>
+    api<void>(`/me/requests/${encodeURIComponent(username)}`, { method: approve ? 'POST' : 'DELETE' }),
+
+  pushKey: () => api<{ publicKey: string }>('/push/key'),
+  subscribePush: (subscription: PushSubscriptionJSON) => api<void>('/push/subscription', { method: 'POST', body: subscription }),
+  unsubscribePush: (endpoint: string) => api<void>('/push/subscription', { method: 'DELETE', body: { endpoint } }),
 
   searchUsers: (q: string, signal?: AbortSignal) => api<UserLite[]>(`/users${qs({ q })}`, { signal }),
   profile: (username: string) => api<Profile>(`/users/${encodeURIComponent(username)}`),
@@ -91,4 +105,5 @@ export const keys = {
   month: (month: string) => ['reading', 'month', month] as const,
   readingNow: ['reading', 'now'] as const,
   notes: (bookId: string) => ['reading', 'notes', bookId] as const,
+  followRequests: ['followRequests'] as const,
 }

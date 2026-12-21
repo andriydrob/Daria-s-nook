@@ -13,6 +13,9 @@ import { t } from './i18n/uk'
 import './index.css'
 import { BookFormPage } from './pages/BookFormPage'
 import { BookPage } from './pages/BookPage'
+import { AppearancePage } from './pages/AppearancePage'
+import { SettingsPage } from './pages/SettingsPage'
+import { FollowRequestsPage } from './pages/FollowRequestsPage'
 import { EditProfilePage } from './pages/EditProfilePage'
 import { FeedPage } from './pages/FeedPage'
 import { FollowListPage } from './pages/FollowListPage'
@@ -57,6 +60,9 @@ const router = createBrowserRouter([
           { path: 'books/:id/read', element: <ReadingPage /> },
           { path: 'profile', element: <ProfilePage /> },
           { path: 'profile/edit', element: <EditProfilePage /> },
+          { path: 'settings', element: <SettingsPage /> },
+          { path: 'settings/appearance', element: <AppearancePage /> },
+          { path: 'settings/requests', element: <FollowRequestsPage /> },
           { path: 'books/new', element: <BookFormPage /> },
           { path: 'books/:id/edit', element: <BookFormPage /> },
         ],

@@ -25,6 +25,11 @@
         var dark = saved === 'dark' || (saved !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         document.querySelector('meta[name=theme-color]').content = dark ? '#1c1714' : '#fbf5ec';
+        // Palette and text size from Settings → Appearance, applied before the first paint too
+        var palette = localStorage.getItem('nook-palette');
+        if (palette) document.documentElement.dataset.palette = palette;
+        var text = localStorage.getItem('nook-text');
+        if (text) document.documentElement.dataset.text = text;
       })();
     </script>
   </head>

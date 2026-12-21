@@ -9,7 +9,7 @@ import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n/uk'
 import { ProfileView } from './ProfileView'
 
-function FollowButton({ username, isFollowing }: { username: string; isFollowing: boolean }) {
+function FollowButton({ username, isFollowing, requested }: { username: string; isFollowing: boolean; requested: boolean }) {
   const queryClient = useQueryClient()
   const follow = useMutation({
     mutationFn: (next: boolean) => endpoints.setFollow(username, next),
@@ -18,7 +18,10 @@ function FollowButton({ username, isFollowing }: { username: string; isFollowing
       await queryClient.cancelQueries({ queryKey: keys.profile(username) })
       const previous = queryClient.getQueryData<Profile>(keys.profile(username))
       queryClient.setQueryData<Profile>(keys.profile(username), (p) =>
-        p && { ...p, isFollowing: next, followersCount: p.followersCount + (next ? 1 : -1) },
+        p &&
+        (p.isPrivate && next
+          ? { ...p, requested: true } // a private profile has to approve first
+          : { ...p, isFollowing: next, requested: false, followersCount: p.followersCount - (p.isFollowing ? 1 : 0) + (next ? 1 : 0) }),
       )
       return { previous }
     },
@@ -29,8 +32,9 @@ function FollowButton({ username, isFollowing }: { username: string; isFollowing
     ]),
   })
   return (
-    <Button variant={isFollowing ? 'secondary' : 'primary'} aria-pressed={isFollowing} onClick={() => follow.mutate(!isFollowing)} className="w-full max-w-xs">
-      {isFollowing ? t.profile.unfollow : t.profile.follow}
+    // Tapping "Requested" withdraws the request, like Instagram
+    <Button variant={isFollowing || requested ? 'secondary' : 'primary'} aria-pressed={isFollowing || requested} onClick={() => follow.mutate(!(isFollowing || requested))} className="w-full max-w-xs">
+      {isFollowing ? t.profile.unfollow : requested ? t.profile.requested : t.profile.follow}
     </Button>
   )
 }
@@ -44,11 +48,11 @@ export function UserPage() {
       <PageHeader title={`@${username}`} back />
       <ProfileView
         username={username}
-        action={(isMe, isFollowing) =>
+        action={({ isMe, isFollowing, requested }) =>
           isMe ? (
             <Link to="/profile/edit" className={buttonClass('secondary')}>{t.profile.edit}</Link>
           ) : status === 'signedIn' ? (
-            <FollowButton username={username} isFollowing={isFollowing} />
+            <FollowButton username={username} isFollowing={isFollowing} requested={requested} />
           ) : (
             <Link to="/login" state={{ from: `/u/${username}` }} className={buttonClass()}>{t.profile.follow}</Link>
           )

@@ -32,6 +32,31 @@ export const updateProfileSchema = z.object({
   avatarUrl: z.url().nullable(),
 })
 
+export const settingsSchema = z
+  .object({
+    yearlyGoal: z.number().int().min(1, { error: 'Хоча б одна книжка' }).max(500, { error: 'До 500 книжок на рік' }).nullable(),
+    hideSpoilers: z.boolean(),
+    isPrivate: z.boolean(),
+    language: z.enum(['uk', 'en']),
+    timeZone: z.string().min(1).max(64),
+    reminderHour: z.number().int().min(0).max(23).nullable(),
+    notifyFriends: z.boolean(),
+    notifyRecommendations: z.boolean(),
+  })
+  .partial()
+
+export const changeEmailSchema = z.object({ email, password: z.string().min(1, { error: 'Введи пароль' }).max(128) })
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, { error: 'Введи поточний пароль' }).max(128),
+  newPassword: password,
+})
+
+export const pushSubscriptionSchema = z.object({
+  endpoint: z.url().max(1000).refine((u) => u.startsWith('https://'), { error: 'Потрібен https' }),
+  keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+})
+
 export const deleteAccountSchema = z.object({ password: z.string().min(1, { error: 'Введи пароль' }) })
 
 const isoDate = z.iso.date({ error: 'Дата у форматі РРРР-ММ-ДД' })

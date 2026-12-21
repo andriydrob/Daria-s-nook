@@ -46,6 +46,39 @@
   color-scheme: dark;
 }
 
+/*
+ * Colour palettes: only the two accent colours change, the paper and ink stay Nook's.
+ * Every accent keeps white text at 4.5:1 or more (light) and 4.5:1 on the dark background.
+ */
+[data-palette='forest'] {
+  --c-accent: #2f6a50; --c-accent-soft: #d6e8dc; --c-forest: #8a4f2a; --c-forest-soft: #f1dfcf;
+}
+[data-palette='lavender'] {
+  --c-accent: #6b4fa0; --c-accent-soft: #e7defa; --c-forest: #3f6e74; --c-forest-soft: #d8e9ea;
+}
+[data-palette='sea'] {
+  --c-accent: #22608f; --c-accent-soft: #d6e6f3;
+}
+[data-palette='berry'] {
+  --c-accent: #a23a5a; --c-accent-soft: #f6d9e2;
+}
+[data-theme='dark'][data-palette='forest'] {
+  --c-accent: #7fc4a2; --c-accent-soft: #1f3a2e; --c-forest: #e0a173; --c-forest-soft: #3d2a1c;
+}
+[data-theme='dark'][data-palette='lavender'] {
+  --c-accent: #b9a0ea; --c-accent-soft: #33284a; --c-forest: #8cc3c8; --c-forest-soft: #1f3436;
+}
+[data-theme='dark'][data-palette='sea'] {
+  --c-accent: #7fb3dd; --c-accent-soft: #1d3246;
+}
+[data-theme='dark'][data-palette='berry'] {
+  --c-accent: #e88aa6; --c-accent-soft: #4a2331;
+}
+
+/* Text size: everything is in rem, so scaling the root scales the whole app */
+[data-text='l'] { font-size: 112.5%; }
+[data-text='xl'] { font-size: 125%; }
+
 @theme inline {
   --color-bg: var(--c-bg);
   --color-surface: var(--c-surface);

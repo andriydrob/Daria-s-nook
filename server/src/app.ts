@@ -8,6 +8,8 @@ import type { Db } from './db/client.js'
 import { feedRoutes } from './feed/routes.js'
 import { ApiError, errorResponse } from './lib/errors.js'
 import { reviewRoutes } from './reviews/routes.js'
+import { pushRoutes } from './push/routes.js'
+import type { PushConfig } from './push/send.js'
 import { readingRoutes } from './reading/routes.js'
 import { shelfRoutes } from './shelf/routes.js'
 import type { StorageConfig } from './uploads/storage.js'
@@ -21,6 +23,8 @@ export type AppConfig = {
   storage: StorageConfig | null // Supabase Storage; null = photo uploads disabled
   externalApis: boolean // Open Library / Google Books / Gutendex calls; off in tests
   googleBooksKey: string | null
+  push: PushConfig | null // Web Push (VAPID keys); null = notifications disabled
+  cronSecret: string | null // shared secret of the hourly scheduler
 }
 
 /** Values that middleware puts on the request context (c.var). */
@@ -46,6 +50,7 @@ export function createApp(config: AppConfig) {
     .route('/', userRoutes(config)) // /me, /users/:username/...
     .route('/feed', feedRoutes(config))
     .route('/uploads', uploadRoutes(config))
+    .route('/push', pushRoutes(config))
     .notFound(() => { throw new ApiError(404, 'not_found', 'Не знайдено') })
     .onError((err, c) => errorResponse(c, err))
 }

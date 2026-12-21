@@ -39,3 +39,38 @@ registerRoute(
 // registerType: 'autoUpdate': a new version activates immediately instead of waiting for all tabs to close
 self.skipWaiting()
 clientsClaim()
+
+type PushMessage = { title: string; body: string; url: string; tag?: string }
+
+// Web Push from the server (reminders, friends, recommendations). It arrives even when Nook is closed.
+self.addEventListener('push', (event) => {
+  const message = event.data?.json() as PushMessage | undefined
+  if (!message) return
+  event.waitUntil(
+    self.registration.showNotification(message.title, {
+      body: message.body,
+      tag: message.tag, // a newer reminder replaces the old one instead of piling up
+      icon: '/pwa-192x192.png',
+      badge: '/pwa-64x64.png',
+      data: { url: message.url },
+    }),
+  )
+})
+
+// Tap on a notification: reuse an open Nook window if there is one, otherwise open the app
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL((event.notification.data as { url?: string } | null)?.url ?? '/', self.location.origin).href
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const open = windows[0]
+      if (open) {
+        await open.navigate(url)
+        await open.focus()
+      } else {
+        await self.clients.openWindow(url)
+      }
+    })(),
+  )
+})
