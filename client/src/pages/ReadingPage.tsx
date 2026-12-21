@@ -1,19 +1,21 @@
-import type { BookDetails, BookReading, ReadingSession } from '@shared/types'
+import type { ActiveSession, BookDetails, BookReading } from '@shared/types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { endpoints, keys } from '../api/endpoints'
-import { BookCover } from '../components/BookCover'
+import { BookJournal } from '../components/BookJournal'
 import { Button } from '../components/Button'
 import { Elapsed } from '../components/Elapsed'
 import { ErrorState } from '../components/ErrorState'
+import { BookInfoIcon } from '../components/icons'
+import { OpenBook } from '../components/OpenBook'
 import { PageHeader } from '../components/PageHeader'
 import { Sheet } from '../components/Sheet'
 import { Skeleton } from '../components/Skeleton'
 import { FormError, TextField } from '../components/TextField'
 import { t } from '../i18n/uk'
 import { errorMessage } from '../lib/forms'
-import { authorsLine, formatDate, localDay } from '../lib/format'
+import { authorsLine } from '../lib/format'
 
 /** Reading screen: progress, a start/stop timer and the diary of past sittings. */
 export function ReadingPage() {
@@ -53,6 +55,7 @@ function Reading({ book, reading }: { book: BookDetails; reading: BookReading })
 
   const { totalPages: total, currentPage: current, active } = reading
   const activeHere = active?.book.id === book.id
+  const paused = activeHere && !!active.pausedAt
   const percent = total ? Math.min(100, Math.round((current / total) * 100)) : null
   const minutesLeft = total && reading.pagesPerHour ? Math.ceil(((total - current) / reading.pagesPerHour) * 60) : null
 
@@ -62,55 +65,107 @@ function Reading({ book, reading }: { book: BookDetails; reading: BookReading })
     queryClient.invalidateQueries({ queryKey: keys.myShelf })
     queryClient.invalidateQueries({ queryKey: keys.book(book.id), exact: true })
   }
-  const start = useMutation({ mutationFn: () => endpoints.startSession(book.id), onSuccess: refresh })
+  // Timer taps update the screen at once and the server confirms afterwards: no waiting for the network
+  const setActive = (next: (a: ActiveSession) => ActiveSession | null) =>
+    queryClient.setQueryData<BookReading>(keys.bookReading(book.id), (r) => r && { ...r, active: r.active && next(r.active) })
+  const now = () => new Date().toISOString()
+
+  const start = useMutation({
+    mutationFn: () => endpoints.startSession(book.id),
+    onMutate: () =>
+      queryClient.setQueryData<BookReading>(keys.bookReading(book.id), (r) =>
+        r && { ...r, active: { id: '', startedAt: now(), pausedAt: null, pausedSeconds: 0, startPage: current, book, totalPages: total } },
+      ),
+    onSettled: refresh,
+  })
+  const pause = useMutation({
+    mutationFn: (id: string) => endpoints.pauseSession(id),
+    onMutate: () => setActive((a) => ({ ...a, pausedAt: now() })),
+    onSettled: refresh,
+  })
+  const resume = useMutation({
+    mutationFn: (id: string) => endpoints.resumeSession(id),
+    onMutate: () =>
+      setActive((a) => ({ ...a, pausedAt: null, pausedSeconds: a.pausedSeconds + (a.pausedAt ? (Date.now() - Date.parse(a.pausedAt)) / 1000 : 0) })),
+    onSettled: refresh,
+  })
+  const timerError = start.error ?? pause.error ?? resume.error
 
   return (
     <>
-      <PageHeader title={book.title} back />
+      <PageHeader
+        title={book.title}
+        back
+        action={
+          <Link to={`/books/${book.id}`} viewTransition className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-surface-2 px-3 text-sm font-semibold active:bg-line">
+            <BookInfoIcon className="size-5" /> {t.reading.aboutBook}
+          </Link>
+        }
+      />
       <div className="flex flex-col gap-6 px-5 pb-10">
         <section aria-label={t.reading.read} className="flex flex-col items-center gap-4 text-center">
-          <div className="relative">
+          <div className="relative py-2">
             <div aria-hidden="true" className="absolute -inset-8 rounded-full bg-accent-soft/70 blur-2xl" />
-            <BookCover title={book.title} author={authorsLine(book.authors)} url={book.coverUrl} className="relative w-36" />
+            <OpenBook
+              title={book.title}
+              author={authorsLine(book.authors)}
+              coverUrl={book.coverUrl}
+              page={current}
+              pose={activeHere ? (paused ? 'paused' : 'open') : 'closed'}
+            />
           </div>
 
-          {total ? (
-            <div className="w-full max-w-sm">
-              <p className="font-serif text-5xl font-semibold tabular-nums">{t.reading.progress(percent!)}</p>
-              <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={current} aria-valuetext={t.reading.pageOf(current, total)} className="mt-3 h-2.5 overflow-hidden rounded-full bg-surface-2">
-                <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
+          {paused ? (
+            <>
+              <p className="sr-only">{t.reading.paused}</p>
+              <Elapsed timer={active} className="font-serif text-6xl font-semibold text-ink-muted" />
+              <div className="flex w-full max-w-sm flex-col gap-3">
+                <Button onClick={() => resume.mutate(active.id)}>{t.reading.resume}</Button>
+                <Button variant="secondary" onClick={() => setStopping(true)}>{t.reading.finish}</Button>
               </div>
-              <p className="mt-2 text-sm text-ink-muted">
-                {t.reading.pageOf(current, total)}
-                {minutesLeft !== null && minutesLeft > 0 && <> · {t.reading.left(minutesLeft)}</>}
-              </p>
-            </div>
+            </>
           ) : (
-            <TotalPagesForm book={book} status={reading.status} onSaved={refresh} />
-          )}
+            <>
+              {total ? (
+                <div className="w-full max-w-sm">
+                  <p className="font-serif text-5xl font-semibold tabular-nums">{t.reading.progress(percent!)}</p>
+                  <div role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={current} aria-valuetext={t.reading.pageOf(current, total)} className="mt-3 h-2.5 overflow-hidden rounded-full bg-surface-2">
+                    <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
+                  </div>
+                  <p className="mt-2 text-sm text-ink-muted">
+                    {t.reading.pageOf(current, total)}
+                    {minutesLeft !== null && minutesLeft > 0 && <> · {t.reading.left(minutesLeft)}</>}
+                  </p>
+                </div>
+              ) : (
+                <TotalPagesForm book={book} status={reading.status} onSaved={refresh} />
+              )}
 
-          {active && !activeHere ? (
-            <p className="rounded-card bg-surface-2 p-4 text-sm">
-              {t.reading.otherBook(active.book.title)}{' '}
-              <Link to={`/books/${active.book.id}/read`} viewTransition className="font-semibold text-accent">{t.reading.openOther}</Link>
-            </p>
-          ) : (
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => (activeHere ? setStopping(true) : start.mutate())}
-                disabled={start.isPending}
-                aria-label={activeHere ? t.reading.stop : t.reading.start}
-                className="flex size-24 items-center justify-center rounded-full border-4 border-ink/15 bg-surface shadow-soft transition-transform active:scale-95 disabled:opacity-60"
-              >
-                {/* Record-button metaphor: a circle to start, a square to stop */}
-                <span className={`bg-accent transition-all duration-300 ${activeHere ? 'size-9 rounded-lg' : 'size-16 rounded-full'}`} />
-              </button>
-              {activeHere && <Elapsed since={active.startedAt} className="font-serif text-2xl font-semibold text-accent" />}
-            </div>
+              {active && !activeHere ? (
+                <p className="rounded-card bg-surface-2 p-4 text-sm">
+                  {t.reading.otherBook(active.book.title)}{' '}
+                  <Link to={`/books/${active.book.id}/read`} viewTransition className="font-semibold text-accent">{t.reading.openOther}</Link>
+                </p>
+              ) : (
+                <div className="flex items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => (activeHere ? pause.mutate(active.id) : start.mutate())}
+                    // The optimistic session has no id until the server answers
+                    disabled={start.isPending}
+                    aria-label={activeHere ? t.reading.stop : t.reading.start}
+                    className="flex size-24 items-center justify-center rounded-full border-4 border-ink/15 bg-surface shadow-soft transition-transform active:scale-95"
+                  >
+                    {/* Record-button metaphor: a circle to start, a square to pause */}
+                    <span className={`bg-accent transition-all duration-300 ${activeHere ? 'size-9 rounded-lg' : 'size-16 rounded-full'}`} />
+                  </button>
+                  {activeHere && <Elapsed timer={active} className="font-serif text-2xl font-semibold text-accent" />}
+                </div>
+              )}
+              {!active && <p className="text-sm text-ink-muted">{t.reading.start}</p>}
+            </>
           )}
-          {!active && <p className="text-sm text-ink-muted">{t.reading.start}</p>}
-          <FormError message={start.isError ? errorMessage(start.error) : undefined} />
+          <FormError message={timerError ? errorMessage(timerError) : undefined} />
 
           {justFinished && reading.status !== 'read' && (
             <div className="w-full rounded-card bg-forest-soft p-4 text-forest">
@@ -129,18 +184,21 @@ function Reading({ book, reading }: { book: BookDetails; reading: BookReading })
           )}
         </section>
 
-        <Diary sessions={reading.sessions} total={total} />
+        <BookJournal book={book} reading={reading} />
       </div>
 
-      {activeHere && (
+      {activeHere && active.id && (
         <StopSheet
           open={stopping}
           sessionId={active.id}
           startPage={active.startPage}
           total={total}
           onClose={() => setStopping(false)}
-          onDone={(endPage) => {
+          onDone={(endPage, result) => {
             setStopping(false)
+            // Put the answer in place right away so the book closes without waiting for a refetch
+            if (result) queryClient.setQueryData(keys.bookReading(book.id), result)
+            else setActive(() => null)
             if (total && endPage >= total) setJustFinished(true)
             refresh()
           }}
@@ -180,12 +238,19 @@ function TotalPagesForm({ book, status, onSaved }: { book: BookDetails; status: 
   )
 }
 
-type StopProps = { open: boolean; sessionId: string; startPage: number; total: number | null; onClose: () => void; onDone: (endPage: number) => void }
+type StopProps = {
+  open: boolean
+  sessionId: string
+  startPage: number
+  total: number | null
+  onClose: () => void
+  onDone: (endPage: number, result: BookReading | null) => void
+}
 
 function StopSheet({ open, sessionId, startPage, total, onClose, onDone }: StopProps) {
   const [page, setPage] = useState(String(startPage))
-  const finish = useMutation({ mutationFn: (endPage: number) => endpoints.finishSession(sessionId, endPage), onSuccess: (_, endPage) => onDone(endPage) })
-  const discard = useMutation({ mutationFn: () => endpoints.cancelSession(sessionId), onSuccess: () => onDone(startPage) })
+  const finish = useMutation({ mutationFn: (endPage: number) => endpoints.finishSession(sessionId, endPage), onSuccess: (result, endPage) => onDone(endPage, result) })
+  const discard = useMutation({ mutationFn: () => endpoints.cancelSession(sessionId), onSuccess: () => onDone(startPage, null) })
 
   return (
     <Sheet open={open} onClose={onClose} title={t.reading.whereStopped}>
@@ -205,6 +270,8 @@ function StopSheet({ open, sessionId, startPage, total, onClose, onDone }: StopP
             onChange={(e) => setPage(e.target.value.replace(/\D/g, '').slice(0, 5))}
             inputMode="numeric"
             data-autofocus
+            // Typing replaces the suggested page instead of appending to it
+            onFocus={(e) => e.currentTarget.select()}
             aria-invalid={finish.isError}
             className="w-48 rounded-2xl bg-surface-2 py-3 text-center font-serif text-5xl font-semibold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-accent"
           />
@@ -214,52 +281,5 @@ function StopSheet({ open, sessionId, startPage, total, onClose, onDone }: StopP
         <Button variant="ghost" onClick={() => discard.mutate()} disabled={discard.isPending}>{t.reading.discard}</Button>
       </form>
     </Sheet>
-  )
-}
-
-type DiaryDay = { day: string; minutes: number; pages: number; speedMinutes: number; speedPages: number }
-
-function Diary({ sessions, total }: { sessions: ReadingSession[]; total: number | null }) {
-  const days: DiaryDay[] = []
-  for (const s of sessions) {
-    const day = localDay(s.startedAt)
-    let entry = days.at(-1)
-    if (entry?.day !== day) days.push((entry = { day, minutes: 0, pages: 0, speedMinutes: 0, speedPages: 0 }))
-    entry.minutes += s.minutes
-    entry.pages += s.endPage - s.startPage
-    // Same rule as the server's speed: only sittings of a minute or more count
-    if (s.minutes >= 1) {
-      entry.speedMinutes += s.minutes
-      entry.speedPages += s.endPage - s.startPage
-    }
-  }
-  const [[today, yesterday]] = useState(() => [localDay(new Date()), localDay(new Date(Date.now() - 86_400_000))])
-  const label = (day: string) =>
-    day === today ? t.reading.today : day === yesterday ? t.reading.yesterday : formatDate(`${day}T12:00:00`, { day: 'numeric', month: 'long' })
-
-  return (
-    <section aria-labelledby="diary" className="rounded-card bg-surface p-5 shadow-soft">
-      <h2 id="diary" className="mb-3 text-xl font-semibold">{t.reading.diary}</h2>
-      {days.length === 0 ? (
-        <p className="text-ink-muted">{t.reading.diaryEmpty}</p>
-      ) : (
-        <ol className="flex flex-col">
-          {days.map((d) => (
-            <li key={d.day} className="relative border-l-2 border-line pb-5 pl-5 last:pb-0">
-              <span aria-hidden="true" className="absolute top-1.5 -left-[7px] size-3 rounded-full border-2 border-accent bg-surface" />
-              <div className="flex items-baseline justify-between gap-2">
-                <h3 className="font-semibold">{label(d.day)}</h3>
-                <span className="text-sm text-ink-muted">{t.reading.pages(d.pages)}</span>
-              </div>
-              <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-ink-muted">
-                {total ? <strong className="font-serif text-lg text-ink">+{Math.round((d.pages / total) * 1000) / 10}%</strong> : null}
-                <span>{t.reading.minutes(d.minutes)}</span>
-                {d.speedMinutes > 0 && d.speedPages > 0 && <span>{t.reading.speed(Math.round((d.speedPages / d.speedMinutes) * 60))}</span>}
-              </p>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
   )
 }

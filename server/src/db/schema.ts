@@ -5,6 +5,7 @@ import {
   customType,
   date,
   index,
+  integer,
   pgEnum,
   pgTable,
   primaryKey,
@@ -144,6 +145,23 @@ export const reviews = pgTable(
   ],
 ).enableRLS()
 
+/** Private notes about a book: a thought, a quote, or a photo of a page. */
+export const bookNotes = pgTable(
+  'book_notes',
+  {
+    id: id(),
+    userId: userRef(),
+    bookId: uuid('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
+    body: text('body'),
+    imageUrl: text('image_url'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('book_notes_user_book_idx').on(t.userId, t.bookId, t.createdAt),
+    check('book_notes_not_empty', sql`${t.body} is not null or ${t.imageUrl} is not null`),
+  ],
+).enableRLS()
+
 export const reviewLikes = pgTable(
   'review_likes',
   {
@@ -194,6 +212,9 @@ export const readingSessions = pgTable(
     bookId: uuid('book_id').notNull().references(() => books.id, { onDelete: 'cascade' }),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
     endedAt: timestamp('ended_at', { withTimezone: true }), // null = the timer is running
+    // Pauses don't count as reading: time read = ended_at - started_at - paused_seconds
+    pausedAt: timestamp('paused_at', { withTimezone: true }), // set while on pause
+    pausedSeconds: integer('paused_seconds').notNull().default(0),
     startPage: smallint('start_page').notNull(),
     endPage: smallint('end_page'),
   },

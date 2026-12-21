@@ -111,6 +111,8 @@ export type FeedItem = {
 export type ActiveSession = {
   id: string
   startedAt: string
+  pausedAt: string | null // on pause since then; null = the timer is running
+  pausedSeconds: number // earlier pauses, already finished
   startPage: number
   book: BookSummary
   totalPages: number | null
@@ -140,6 +142,8 @@ export type MonthBook = { book: BookSummary; minutes: number; pages: number; cur
 export type MonthStats = { month: string; days: MonthDay[]; books: MonthBook[]; totals: { minutes: number; pages: number; sessions: number } }
 
 /** A followed reader with a running timer, for "Reading now" on the home screen. */
-export type ReadingNow = { sessionId: string; startedAt: string; user: UserLite; book: BookSummary; description: string | null }
+export type BookNote = { id: string; body: string | null; imageUrl: string | null; createdAt: string }
+
+export type ReadingNow = { sessionId: string; startedAt: string; pausedSeconds: number; user: UserLite; book: BookSummary; description: string | null }
 
 export type UploadTarget = { uploadUrl: string; publicUrl: string }

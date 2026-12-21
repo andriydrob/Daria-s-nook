@@ -4,7 +4,7 @@ import type { UploadTarget } from '../shared/types.js'
 
 /** Supabase Storage via its REST API (no SDK needed). The service key stays on the server. */
 export type StorageConfig = { url: string; serviceKey: string }
-export type Bucket = 'avatars' | 'covers'
+export type Bucket = 'avatars' | 'covers' | 'notes'
 
 const EXT: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' }
 

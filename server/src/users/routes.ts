@@ -1,11 +1,11 @@
-import { eq } from 'drizzle-orm'
+import { and, eq, isNotNull } from 'drizzle-orm'
 import { Hono } from 'hono'
 import type { AppConfig, AppEnv } from '../app.js'
 import { authUserId } from '../auth/middleware.js'
 import { verifyPassword } from '../auth/passwords.js'
 import { clearRefreshCookie } from '../auth/routes.js'
 import { toMe } from '../auth/service.js'
-import { users } from '../db/schema.js'
+import { bookNotes, users } from '../db/schema.js'
 import { ApiError, parseBody } from '../lib/errors.js'
 import { deleteAccountSchema, updateProfileSchema } from '../shared/schemas.js'
 import { listShelf, parseSort, parseStatus } from '../shelf/service.js'
@@ -42,8 +42,13 @@ export function userRoutes({ db, storage }: AppConfig) {
         }
         // Foreign keys cascade: shelves, reviews, likes, follows, activities and sessions go with the user.
         // Books the user added stay for others who shelved them (created_by becomes null).
+        const notePhotos = await db
+          .select({ url: bookNotes.imageUrl })
+          .from(bookNotes)
+          .where(and(eq(bookNotes.userId, me.id), isNotNull(bookNotes.imageUrl)))
         await db.delete(users).where(eq(users.id, me.id))
         await deleteUpload(storage, 'avatars', me.id, me.avatarUrl)
+        await Promise.all(notePhotos.map((n) => deleteUpload(storage, 'notes', me.id, n.url)))
         clearRefreshCookie(c)
         return c.body(null, 204)
       })

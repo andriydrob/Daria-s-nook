@@ -74,11 +74,18 @@ export const reviewSchema = z.object({
   spoiler: z.boolean().default(false),
 })
 
+export const noteSchema = z
+  .object({
+    body: z.string().trim().max(2000, { error: 'Нотатка до 2000 символів' }).nullish().transform((v) => v || null),
+    imageUrl: z.url().max(500).nullish().transform((v) => v ?? null),
+  })
+  .refine((n) => n.body || n.imageUrl, { error: 'Напиши щось або додай фото', path: ['body'] })
+
 export const finishSessionSchema = z.object({ endPage: pageNumber })
 export const startSessionSchema = z.object({ bookId: z.string().min(1).max(64) })
 
 export const uploadRequestSchema = z.object({
-  bucket: z.enum(['avatars', 'covers']),
+  bucket: z.enum(['avatars', 'covers', 'notes']),
   contentType: z.enum(['image/jpeg', 'image/png', 'image/webp'], { error: 'Лише JPG, PNG або WebP' }),
 })
 

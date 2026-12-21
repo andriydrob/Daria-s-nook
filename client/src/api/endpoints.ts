@@ -1,6 +1,7 @@
 import type { BookInput, ShelfEntryInput, UpdateProfileInput } from '@shared/schemas'
 import type {
   ActiveSession,
+  BookNote,
   BookDetails,
   BookReading,
   MonthStats,
@@ -58,13 +59,19 @@ export const endpoints = {
   activeSession: () => api<ActiveSession | null>('/reading/active'),
   startSession: (bookId: string) => api<ActiveSession>('/reading/sessions', { method: 'POST', body: { bookId } }),
   finishSession: (id: string, endPage: number) => api<BookReading>(`/reading/sessions/${id}/finish`, { method: 'POST', body: { endPage } }),
+  pauseSession: (id: string) => api<ActiveSession>(`/reading/sessions/${id}/pause`, { method: 'POST' }),
+  resumeSession: (id: string) => api<ActiveSession>(`/reading/sessions/${id}/resume`, { method: 'POST' }),
+  notes: (bookId: string) => api<BookNote[]>(`/reading/books/${encodeURIComponent(bookId)}/notes`),
+  addNote: (bookId: string, note: { body?: string; imageUrl?: string }) =>
+    api<BookNote>(`/reading/books/${encodeURIComponent(bookId)}/notes`, { method: 'POST', body: note }),
+  deleteNote: (id: string) => api<void>(`/reading/notes/${id}`, { method: 'DELETE' }),
   cancelSession: (id: string) => api<void>(`/reading/sessions/${id}`, { method: 'DELETE' }),
   bookReading: (bookId: string) => api<BookReading>(`/reading/books/${encodeURIComponent(bookId)}`),
   monthStats: (month: string) => api<MonthStats>(`/reading/month${qs({ month, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`),
   readingNow: () => api<ReadingNow[]>('/reading/now'),
 
   feed: (cursor?: string) => api<Page<FeedItem>>(`/feed${qs({ cursor })}`),
-  signUpload: (bucket: 'avatars' | 'covers', contentType: string) =>
+  signUpload: (bucket: 'avatars' | 'covers' | 'notes', contentType: string) =>
     api<UploadTarget>('/uploads/sign', { method: 'POST', body: { bucket, contentType } }),
 }
 
@@ -83,4 +90,5 @@ export const keys = {
   bookReading: (bookId: string) => ['reading', 'book', bookId] as const,
   month: (month: string) => ['reading', 'month', month] as const,
   readingNow: ['reading', 'now'] as const,
+  notes: (bookId: string) => ['reading', 'notes', bookId] as const,
 }

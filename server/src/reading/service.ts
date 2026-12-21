@@ -11,7 +11,9 @@ import { userLiteColumns } from '../users/service.js'
 /** A timer left running overnight would ruin the stats: a session counts for at most this long. */
 export const MAX_SESSION_MS = 8 * 60 * 60 * 1000
 
-const minutesBetween = (from: Date, to: Date) => Math.max(0, Math.round((to.getTime() - from.getTime()) / 60_000))
+/** Minutes actually read: the wall-clock span minus the pauses. */
+const minutesRead = (from: Date, to: Date, pausedSeconds: number) =>
+  Math.max(0, Math.round((to.getTime() - from.getTime() - pausedSeconds * 1000) / 60_000))
 
 /**
  * Reading speed from past sessions. Sessions under a minute or without pages turned are skipped:
@@ -27,6 +29,8 @@ export function pagesPerHour(sessions: Pick<ReadingSession, 'startPage' | 'endPa
 const sessionColumns = {
   id: readingSessions.id,
   startedAt: readingSessions.startedAt,
+  pausedAt: readingSessions.pausedAt,
+  pausedSeconds: readingSessions.pausedSeconds,
   startPage: readingSessions.startPage,
   book: bookSummaryColumns,
   totalPages: sql<number | null>`coalesce(${userBooks.totalPages}, ${books.pageCount})`,
@@ -39,7 +43,9 @@ export async function getActiveSession(db: Db, userId: string): Promise<ActiveSe
     .innerJoin(books, eq(books.id, readingSessions.bookId))
     .leftJoin(userBooks, and(eq(userBooks.userId, userId), eq(userBooks.bookId, readingSessions.bookId)))
     .where(and(eq(readingSessions.userId, userId), isNull(readingSessions.endedAt)))
-  return row ? { ...row, startedAt: row.startedAt.toISOString(), book: toBookSummary(row.book) } : null
+  return row
+    ? { ...row, startedAt: row.startedAt.toISOString(), pausedAt: row.pausedAt?.toISOString() ?? null, book: toBookSummary(row.book) }
+    : null
 }
 
 /** Starts the timer. The book moves to "Reading" if it isn't there yet (re-reading starts from page 0). */
@@ -76,6 +82,26 @@ async function findOwnActive(db: Db, userId: string, sessionId: string) {
   return session
 }
 
+/** Pauses the timer: time on pause is not counted as reading. Pausing twice changes nothing. */
+export async function pauseSession(db: Db, userId: string, sessionId: string): Promise<ActiveSession> {
+  const session = await findOwnActive(db, userId, sessionId)
+  if (!session.pausedAt) await db.update(readingSessions).set({ pausedAt: new Date() }).where(eq(readingSessions.id, session.id))
+  return (await getActiveSession(db, userId))!
+}
+
+/** Resumes a paused timer, adding the pause to the time that doesn't count. */
+export async function resumeSession(db: Db, userId: string, sessionId: string): Promise<ActiveSession> {
+  const session = await findOwnActive(db, userId, sessionId)
+  if (session.pausedAt) {
+    const paused = Math.round((Date.now() - session.pausedAt.getTime()) / 1000)
+    await db
+      .update(readingSessions)
+      .set({ pausedAt: null, pausedSeconds: session.pausedSeconds + Math.max(0, paused) })
+      .where(eq(readingSessions.id, session.id))
+  }
+  return (await getActiveSession(db, userId))!
+}
+
 /** Stops the timer at the page the reader reached and moves their bookmark there. */
 export async function finishSession(db: Db, userId: string, sessionId: string, endPage: number): Promise<BookReading> {
   const session = await findOwnActive(db, userId, sessionId)
@@ -92,9 +118,11 @@ export async function finishSession(db: Db, userId: string, sessionId: string, e
     throw new ApiError(400, 'validation_error', `У книзі лише ${book.totalPages} сторінок`, { endPage: 'Більше, ніж сторінок у книзі' })
   }
 
-  const endedAt = new Date(Math.min(Date.now(), session.startedAt.getTime() + MAX_SESSION_MS))
+  // Finished while paused: reading stopped when the pause began
+  const stoppedAt = session.pausedAt?.getTime() ?? Date.now()
+  const endedAt = new Date(Math.min(stoppedAt, session.startedAt.getTime() + session.pausedSeconds * 1000 + MAX_SESSION_MS))
   await db.transaction(async (tx) => {
-    await tx.update(readingSessions).set({ endedAt, endPage }).where(eq(readingSessions.id, session.id))
+    await tx.update(readingSessions).set({ endedAt, endPage, pausedAt: null }).where(eq(readingSessions.id, session.id))
     await tx
       .update(userBooks)
       .set({ currentPage: endPage, updatedAt: new Date() })
@@ -128,7 +156,7 @@ export async function getBookReading(db: Db, userId: string, bookRef: string): P
     endedAt: s.endedAt!.toISOString(),
     startPage: s.startPage,
     endPage: s.endPage ?? s.startPage,
-    minutes: minutesBetween(s.startedAt, s.endedAt!),
+    minutes: minutesRead(s.startedAt, s.endedAt!, s.pausedSeconds),
   }))
   return {
     status: entry?.status ?? null,
@@ -159,7 +187,7 @@ export async function getMonthStats(db: Db, userId: string, month: string, tz: s
   const rows = await db
     .select({
       day: sql<string>`to_char(${readingSessions.startedAt} at time zone ${tz}, 'YYYY-MM-DD')`,
-      minutes: sql<number>`round(extract(epoch from ${readingSessions.endedAt} - ${readingSessions.startedAt}) / 60)`.mapWith(Number),
+      minutes: sql<number>`round((extract(epoch from ${readingSessions.endedAt} - ${readingSessions.startedAt}) - ${readingSessions.pausedSeconds}) / 60)`.mapWith(Number),
       pages: sql<number>`${readingSessions.endPage} - ${readingSessions.startPage}`.mapWith(Number),
       book: bookSummaryColumns,
       currentPage: userBooks.currentPage,
@@ -212,7 +240,7 @@ export async function getMonthStats(db: Db, userId: string, month: string, tz: s
 export async function getReadingNow(db: Db, userId: string): Promise<ReadingNow[]> {
   const followees = db.select({ id: follows.followeeId }).from(follows).where(eq(follows.followerId, userId))
   const rows = await db
-    .select({ sessionId: readingSessions.id, startedAt: readingSessions.startedAt, user: userLiteColumns, book: bookSummaryColumns, description: books.description })
+    .select({ sessionId: readingSessions.id, startedAt: readingSessions.startedAt, pausedSeconds: readingSessions.pausedSeconds, user: userLiteColumns, book: bookSummaryColumns, description: books.description })
     .from(readingSessions)
     .innerJoin(users, eq(users.id, readingSessions.userId))
     .innerJoin(books, eq(books.id, readingSessions.bookId))
@@ -220,6 +248,7 @@ export async function getReadingNow(db: Db, userId: string): Promise<ReadingNow[
       and(
         inArray(readingSessions.userId, followees),
         isNull(readingSessions.endedAt),
+        isNull(readingSessions.pausedAt), // on pause = not reading right now
         gt(readingSessions.startedAt, new Date(Date.now() - MAX_SESSION_MS)), // forgotten timers don't count as "now"
       ),
     )
@@ -228,6 +257,7 @@ export async function getReadingNow(db: Db, userId: string): Promise<ReadingNow[
   return rows.map((r) => ({
     sessionId: r.sessionId,
     startedAt: r.startedAt.toISOString(),
+    pausedSeconds: r.pausedSeconds,
     user: r.user,
     book: toBookSummary(r.book),
     description: r.description ? r.description.slice(0, 280) : null,

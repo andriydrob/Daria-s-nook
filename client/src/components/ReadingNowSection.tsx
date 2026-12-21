@@ -29,7 +29,7 @@ export function ReadingNowSection() {
             <span className="block text-sm opacity-80">{t.feed.youAreReading}</span>
             <span className="block truncate font-serif text-lg font-semibold">{active.data.book.title}</span>
           </span>
-          <Elapsed since={active.data.startedAt} className="font-serif text-xl font-semibold" />
+          <Elapsed timer={active.data} className="font-serif text-xl font-semibold" />
         </Link>
       )}
 
@@ -47,7 +47,7 @@ export function ReadingNowSection() {
                   <Avatar name={item.user.displayName} url={item.user.avatarUrl} size={36} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-semibold">{item.user.displayName}</span>
-                    <Elapsed since={item.startedAt} className="text-sm font-semibold text-accent" />
+                    <Elapsed timer={item} className="text-sm font-semibold text-accent" />
                   </span>
                 </Link>
                 <Link to={`/books/${item.book.id}`} viewTransition className="mt-3 flex gap-3">

@@ -29,6 +29,20 @@
       "when": 1797849731265,
       "tag": "0003_reading_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797851537638,
+      "tag": "0004_session_pause",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797851919869,
+      "tag": "0005_book_notes",
+      "breakpoints": true
     }
   ]
 }

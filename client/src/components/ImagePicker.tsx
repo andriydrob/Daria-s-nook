@@ -1,7 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
-import { uploadImage } from '../lib/images'
+import { uploadImage, type Bucket } from '../lib/images'
 
-type Props = { bucket: 'avatars' | 'covers'; label: string; onUploaded: (url: string) => void; children: ReactNode }
+type Props = { bucket: Bucket; label: string; onUploaded: (url: string) => void; children: ReactNode }
 
 /** A button that opens the photo picker, compresses the image and uploads it. Shows its own error. */
 export function ImagePicker({ bucket, label, onUploaded, children }: Props) {

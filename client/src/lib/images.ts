@@ -30,8 +30,10 @@ export async function compressImage(file: File, maxSize = 512): Promise<Blob> {
 }
 
 /** Compress, get a signed URL from our API, upload straight to Supabase Storage, return the public URL. */
-export async function uploadImage(bucket: 'avatars' | 'covers', file: File): Promise<string> {
-  const blob = await compressImage(file)
+export type Bucket = 'avatars' | 'covers' | 'notes'
+
+export async function uploadImage(bucket: Bucket, file: File, maxSize = 512): Promise<string> {
+  const blob = await compressImage(file, maxSize)
   const { uploadUrl, publicUrl } = await endpoints.signUpload(bucket, blob.type)
   const res = await fetch(uploadUrl, { method: 'PUT', body: blob, headers: { 'Content-Type': blob.type } })
   if (!res.ok) throw new Error('Не вдалося завантажити зображення')

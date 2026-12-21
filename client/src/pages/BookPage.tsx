@@ -225,7 +225,7 @@ function ReviewCard({ review, bookId, canLike, actions }: { review: Review; book
   )
 }
 
-function MyReview({ book, review }: { book: BookDetails; review: Review | undefined }) {
+export function MyReview({ book, review }: { book: BookDetails; review: Review | undefined }) {
   const queryClient = useQueryClient()
   const [editing, setEditing] = useState(false)
   const [body, setBody] = useState(review?.body ?? '')

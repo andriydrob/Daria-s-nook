@@ -64,3 +64,15 @@ export const ClockIcon = (p: SVGProps<SVGSVGElement>) => (
 export const ShareIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="M12 4v11M8 8l4-4 4 4M6 12v7h12v-7" /></Icon>
 )
+export const NoteIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><rect x="5" y="4" width="14" height="17" rx="2" /><path d="M9 4V3h6v1M8.5 10h7M8.5 14h7M8.5 18h4" /></Icon>
+)
+export const ChatIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4 3v-3H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /></Icon>
+)
+export const ImageIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><rect x="3.5" y="5" width="17" height="14" rx="2" /><circle cx="9" cy="10" r="1.5" /><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4" /></Icon>
+)
+export const BookInfoIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H18v15H6.5A1.5 1.5 0 0 0 5 19.5zM5 19.5A1.5 1.5 0 0 0 6.5 21H18M11.5 8v.01M11.5 10.5v3.5" /></Icon>
+)

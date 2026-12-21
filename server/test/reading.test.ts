@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { readingSessions } from '../src/db/schema.js'
 import { pagesPerHour } from '../src/reading/service.js'
-import type { ActiveSession, BookDetails, BookReading, MonthStats, ReadingNow, Review, ShelfEntry } from '../src/shared/types.js'
+import type { ActiveSession, BookNote, BookDetails, BookReading, MonthStats, ReadingNow, Review, ShelfEntry } from '../src/shared/types.js'
 import { createTestApp, json, signUp } from './testApp.js'
 
 type Ctx = Awaited<ReturnType<typeof createTestApp>>
@@ -60,6 +60,40 @@ describe('reading sessions', () => {
     expect((await app.request(`/api/reading/sessions/${next.id}/finish`, json({ endPage: 10 }, daria))).status).toBe(400)
     expect((await app.request(`/api/reading/sessions/${next.id}`, send('DELETE', {}, daria))).status).toBe(204)
     expect(await (await app.request('/api/reading/active', { headers: daria })).json()).toBeNull()
+  })
+
+  it('does not count time on pause as reading', async () => {
+    const book = await createBook('Intermezzo')
+    const session = (await (await start(book.id)).json()) as ActiveSession
+    const call = (action: string) => app.request(`/api/reading/sessions/${session.id}/${action}`, json({}, daria))
+    await backdate(session.id, 40)
+    const paused = (await (await call('pause')).json()) as ActiveSession
+    expect(paused.pausedAt).not.toBeNull()
+    // 15 of the 40 minutes were a pause; resuming adds them to pausedSeconds
+    await db.update(readingSessions).set({ pausedAt: new Date(Date.now() - 15 * 60_000) }).where(eq(readingSessions.id, session.id))
+    expect(await (await call('resume')).json()).toMatchObject({ pausedAt: null, pausedSeconds: 900 })
+
+    // Finished while paused: the time after the pause began doesn't count either
+    await call('pause')
+    await db.update(readingSessions).set({ pausedAt: new Date(Date.now() - 5 * 60_000) }).where(eq(readingSessions.id, session.id))
+    const reading = (await (await app.request(`/api/reading/sessions/${session.id}/finish`, json({ endPage: 20 }, daria))).json()) as BookReading
+    expect(reading.sessions[0]!.minutes).toBe(20)
+  })
+
+  it('keeps private notes per book', async () => {
+    const book = await createBook('Записки українського самашедшого')
+    const notes = `/api/reading/books/${book.id}/notes`
+    expect((await app.request(notes, json({ body: '  ' }, daria))).status).toBe(400) // empty note
+    // Photos only from our own storage (uploads are disabled in tests, so any URL is foreign)
+    expect((await app.request(notes, json({ imageUrl: 'https://evil.example/x.jpg' }, daria))).status).toBe(400)
+    const created = (await (await app.request(notes, json({ body: 'Гарна цитата на с. 12' }, daria))).json()) as BookNote
+    expect(created).toMatchObject({ body: 'Гарна цитата на с. 12', imageUrl: null })
+
+    const max = (await signUp(app, 'max')).auth
+    expect(await (await app.request(notes, { headers: max })).json()).toEqual([])
+    expect((await app.request(`/api/reading/notes/${created.id}`, send('DELETE', {}, max))).status).toBe(404)
+    expect((await app.request(`/api/reading/notes/${created.id}`, send('DELETE', {}, daria))).status).toBe(204)
+    expect(await (await app.request(notes, { headers: daria })).json()).toEqual([])
   })
 
   it('caps a forgotten timer and keeps sessions private', async () => {
