@@ -21,7 +21,7 @@ export default defineConfig({
       includeAssets: ['favicon.ico', 'icon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
         name: "Daria's Nook",
-        short_name: 'Nook',
+        short_name: "Daria's Nook", // shown under the home screen icon; 12 characters still fit on iOS
         description: 'Затишний куточок для читачів',
         lang: 'uk',
         start_url: '/',
