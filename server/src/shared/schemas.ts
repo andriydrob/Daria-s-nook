@@ -61,6 +61,7 @@ export const bookInputSchema = z.object({
     .max(10, { error: 'Не більше 10 авторів' }),
   description: z.string().trim().max(5000, { error: 'Опис до 5000 символів' }).nullable(),
   firstPublishYear: z.number().int().min(-3000).max(currentYear + 1, { error: 'Рік ще не настав' }).nullable(),
+  pageCount: z.number().int().min(1, { error: 'Хоча б 1 сторінка' }).max(20000, { error: 'Забагато сторінок' }).nullish(),
   coverUrl: z.url().nullable(),
 })
 

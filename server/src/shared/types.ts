@@ -26,10 +26,10 @@ export type ApiErrorBody = {
 /** Cursor pagination: pass nextCursor back as ?cursor= to get the next page; null = no more. */
 export type Page<T> = { items: T[]; nextCursor: string | null }
 
-export type BookSource = 'gutenberg' | 'openlibrary' | 'user'
+export type BookSource = 'gutenberg' | 'openlibrary' | 'google' | 'user'
 
 /**
- * `id` is our uuid, or "ol-<workKey>" for an Open Library search hit not saved yet.
+ * `id` is our uuid, or "ol-<workKey>" / "gb-<volumeId>" for an Open Library / Google Books hit not saved yet.
  * The client doesn't care: it just opens /books/:id.
  */
 export type BookSummary = {
@@ -59,7 +59,10 @@ export type BookDetails = BookSummary & {
   description: string | null
   subjects: string[]
   language: string | null
-  sourceUrl: string | null // link to the book on Gutenberg / Open Library
+  pageCount: number | null
+  isbn13: string | null
+  publisher: string | null
+  sourceUrl: string | null // link to the book on Gutenberg / Open Library / Google Books
   averageRating: number | null
   ratingsCount: number
   readersCount: number

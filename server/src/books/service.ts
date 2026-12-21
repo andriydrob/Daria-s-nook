@@ -7,9 +7,14 @@ import type { BookDetails, BookSummary, ShelfEntry } from '../shared/types.js'
 import type { StorageConfig } from '../uploads/storage.js'
 import { isOwnUpload } from '../uploads/storage.js'
 import { fetchGutenbergSummary, gutenbergPageUrl } from './gutenberg.js'
+import type { SearchHit } from './googleBooks.js'
+import { fetchGoogleVolume, googleBooksPageUrl, isVolumeId } from './googleBooks.js'
 import { fetchOpenLibraryWork, isWorkId, openLibraryPageUrl } from './openLibrary.js'
 
 export type BookRow = typeof books.$inferSelect
+
+/** Which outside APIs a request may call: false in tests and for read-only lookups. */
+export type External = false | { googleBooksKey: string | null }
 
 export const toBookSummary = (b: Pick<BookRow, 'id' | 'source' | 'title' | 'authors' | 'coverUrl' | 'firstPublishYear'>): BookSummary => ({
   id: b.id,
@@ -49,12 +54,12 @@ export function toPrefixQuery(text: string): string | null {
   return words?.length ? words.map((w) => `${w}:*`).join(' & ') : null
 }
 
-export async function searchLocalBooks(db: Db, text: string, limit = 20): Promise<BookSummary[]> {
+export async function searchLocalBooks(db: Db, text: string, limit = 20): Promise<SearchHit[]> {
   const query = toPrefixQuery(text)
   if (!query) return []
   const tsQuery = sql`to_tsquery('simple', ${query})`
   const rows = await db
-    .select(bookSummaryColumns)
+    .select({ ...bookSummaryColumns, isbn13: books.isbn13 })
     .from(books)
     .where(sql`${books.search} @@ ${tsQuery}`)
     // Best match first (normalization 2 = divide by document length, so "Alice in Wonderland" beats
@@ -64,16 +69,37 @@ export async function searchLocalBooks(db: Db, text: string, limit = 20): Promis
       desc(sql`(select count(*) from ${userBooks} where ${userBooks.bookId} = ${books.id})`),
     )
     .limit(limit)
-  return rows.map(toBookSummary)
+  return rows.map((r) => ({ ...toBookSummary(r), isbn13: r.isbn13 }))
+}
+
+// "J. K. Rowling" and "J.K. Rowling", "Harry Potter!" and "harry potter" must compare equal
+const normalize = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+/**
+ * Merges result lists in priority order (our DB, then Open Library, then Google Books) without duplicates:
+ * a hit is dropped if an earlier one has the same ISBN-13, or the same normalized title and first author.
+ */
+export function mergeSearchResults(lists: (BookSummary & { isbn13?: string | null })[][]): BookSummary[] {
+  const seen = new Set<string>()
+  const merged: BookSummary[] = []
+  for (const hit of lists.flat()) {
+    const keys = [`t:${normalize(hit.title)}|${normalize(hit.authors[0] ?? '')}`]
+    if (hit.isbn13) keys.push(`i:${hit.isbn13}`)
+    if (keys.some((k) => seen.has(k))) continue
+    keys.forEach((k) => seen.add(k))
+    const { isbn13: _, ...summary } = hit
+    merged.push(summary)
+  }
+  return merged
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
- * Finds a book by our uuid, or by "ol-<workId>" for Open Library hits.
- * An Open Library book is saved to our table the first time someone opens it.
+ * Finds a book by our uuid, or by "ol-<workId>" / "gb-<volumeId>" for Open Library / Google Books hits.
+ * An outside book is saved to our table the first time someone opens it (we keep only books people use).
  */
-export async function resolveBook(db: Db, ref: string, externalApis: boolean): Promise<BookRow> {
+export async function resolveBook(db: Db, ref: string, external: External): Promise<BookRow> {
   const notFound = new ApiError(404, 'book_not_found', 'Такої книги не знайшлося')
 
   if (UUID.test(ref)) {
@@ -82,16 +108,22 @@ export async function resolveBook(db: Db, ref: string, externalApis: boolean): P
     return book
   }
 
-  const workId = ref.startsWith('ol-') ? ref.slice(3) : ''
-  if (!isWorkId(workId)) throw notFound
+  const externalId = ref.slice(3)
+  const source = ref.startsWith('ol-') && isWorkId(externalId) ? 'openlibrary' : ref.startsWith('gb-') && isVolumeId(externalId) ? 'google' : null
+  if (!source) throw notFound
 
-  const [saved] = await db.select().from(books).where(and(eq(books.source, 'openlibrary'), eq(books.externalId, workId)))
+  const [saved] = await db.select().from(books).where(and(eq(books.source, source), eq(books.externalId, externalId)))
   if (saved) return saved
-  if (!externalApis) throw notFound
+  if (!external || (source === 'google' && !external.googleBooksKey)) throw notFound
 
-  const data = await fetchOpenLibraryWork(workId).catch(() => {
-    throw new ApiError(502, 'source_unavailable', 'Open Library зараз не відповідає. Спробуй трохи згодом')
+  const data = await (source === 'google' ? fetchGoogleVolume(externalId, external.googleBooksKey!) : fetchOpenLibraryWork(externalId)).catch(() => {
+    throw new ApiError(502, 'source_unavailable', `${source === 'google' ? 'Google Books' : 'Open Library'} зараз не відповідає. Спробуй трохи згодом`)
   })
+  // The same edition may already be here from another source: reuse it, so shelves and reviews stay on one book
+  if (data.isbn13) {
+    const [sameEdition] = await db.select().from(books).where(eq(books.isbn13, data.isbn13)).limit(1)
+    if (sameEdition) return sameEdition
+  }
   // onConflictDoUpdate: if two people open the same new book at once, both get the same row
   const [book] = await db
     .insert(books)
@@ -125,18 +157,17 @@ export async function getBookDetails(db: Db, book: BookRow, userId: string | und
     userId ? db.select().from(userBooks).where(and(eq(userBooks.bookId, book.id), eq(userBooks.userId, userId))) : [],
   ])
 
-  const sourceUrl =
-    book.source === 'gutenberg' && book.externalId
-      ? gutenbergPageUrl(book.externalId)
-      : book.source === 'openlibrary' && book.externalId
-        ? openLibraryPageUrl(book.externalId)
-        : null
+  const pageUrls = { gutenberg: gutenbergPageUrl, openlibrary: openLibraryPageUrl, google: googleBooksPageUrl, user: null }
+  const sourceUrl = book.externalId ? (pageUrls[book.source]?.(book.externalId) ?? null) : null
 
   return {
     ...toBookSummary(book),
     description: book.description || null,
     subjects: book.subjects,
     language: book.language,
+    pageCount: book.pageCount,
+    isbn13: book.isbn13,
+    publisher: book.publisher,
     sourceUrl,
     averageRating: stats?.average ? Math.round(Number(stats.average) * 10) / 10 : null,
     ratingsCount: stats?.ratings ?? 0,

@@ -13,6 +13,8 @@ const env = z
     // Both needed for photo uploads (Supabase Storage); without them uploads are disabled
     SUPABASE_URL: z.url().optional(),
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
+    // Optional: Google Books works without a key too, but with a small shared quota
+    GOOGLE_BOOKS_API_KEY: z.string().min(1).optional(),
   })
   .parse(process.env)
 
@@ -25,4 +27,5 @@ export const config = {
     env.SUPABASE_URL && env.SUPABASE_SERVICE_ROLE_KEY
       ? { url: env.SUPABASE_URL.replace(/\/$/, ''), serviceKey: env.SUPABASE_SERVICE_ROLE_KEY }
       : null,
+  googleBooksKey: env.GOOGLE_BOOKS_API_KEY ?? null,
 }

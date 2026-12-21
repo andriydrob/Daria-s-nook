@@ -10,7 +10,7 @@ import * as schema from '../src/db/schema.js'
 export async function createTestApp() {
   const db = drizzle(new PGlite(), { schema })
   await migrate(db, { migrationsFolder: fileURLToPath(new URL('../drizzle', import.meta.url)) })
-  const app = createApp({ db: db as Db, jwtSecret: 'test-secret-that-is-at-least-32-chars-long', secureCookies: false, storage: null, externalApis: false })
+  const app = createApp({ db: db as Db, jwtSecret: 'test-secret-that-is-at-least-32-chars-long', secureCookies: false, storage: null, externalApis: false, googleBooksKey: null })
   return { app, db }
 }
 

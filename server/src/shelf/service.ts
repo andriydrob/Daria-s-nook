@@ -1,4 +1,5 @@
 import { and, asc, desc, eq, ne, sql } from 'drizzle-orm'
+import type { External } from '../books/service.js'
 import { bookSummaryColumns, resolveBook, toBookSummary, toPrefixQuery, toShelfEntry } from '../books/service.js'
 import type { Db } from '../db/client.js'
 import { activities, books, userBooks } from '../db/schema.js'
@@ -25,9 +26,9 @@ export async function upsertShelfEntry(
   userId: string,
   bookRef: string,
   input: ShelfEntryInput,
-  externalApis = false,
+  external: External = false,
 ): Promise<ShelfEntry> {
-  const book = await resolveBook(db, bookRef, externalApis)
+  const book = await resolveBook(db, bookRef, external)
 
   return db.transaction(async (tx) => {
     const [existing] = await tx

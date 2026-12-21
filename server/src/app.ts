@@ -18,7 +18,8 @@ export type AppConfig = {
   jwtSecret: string
   secureCookies: boolean
   storage: StorageConfig | null // Supabase Storage; null = photo uploads disabled
-  externalApis: boolean // Open Library / Gutendex calls; off in tests
+  externalApis: boolean // Open Library / Google Books / Gutendex calls; off in tests
+  googleBooksKey: string | null
 }
 
 /** Values that middleware puts on the request context (c.var). */

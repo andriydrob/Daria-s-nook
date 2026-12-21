@@ -99,6 +99,13 @@ export function BookPage() {
           ) : (
             <p className="text-ink-muted">{t.book.noDescription}</p>
           )}
+          {(b.pageCount || b.publisher || b.isbn13) && (
+            <dl aria-label={t.book.details} className="mt-4 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              {b.pageCount && <><dt className="text-ink-muted">{t.book.pages}</dt><dd>{b.pageCount}</dd></>}
+              {b.publisher && <><dt className="text-ink-muted">{t.book.publisher}</dt><dd>{b.publisher}</dd></>}
+              {b.isbn13 && <><dt className="text-ink-muted">{t.book.isbn}</dt><dd className="tabular-nums">{b.isbn13}</dd></>}
+            </dl>
+          )}
           {b.subjects.length > 0 && (
             <ul aria-label={t.book.subjects} className="mt-4 flex flex-wrap gap-2">
               {b.subjects.map((s) => <li key={s} className="rounded-full bg-forest-soft px-3 py-1 text-sm text-forest">{s}</li>)}
@@ -106,7 +113,7 @@ export function BookPage() {
           )}
           {b.sourceUrl && (
             <a href={b.sourceUrl} target="_blank" rel="noreferrer" className="mt-4 flex min-h-11 items-center gap-2 font-semibold text-forest">
-              <ExternalIcon /> {b.source === 'gutenberg' ? t.book.readFree : t.book.openLibrary}
+              <ExternalIcon /> {b.source === 'gutenberg' ? t.book.readFree : b.source === 'google' ? t.book.sourceLink.google : t.book.sourceLink.openlibrary}
             </a>
           )}
         </section>

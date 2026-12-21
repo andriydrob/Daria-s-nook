@@ -3,13 +3,15 @@ import type { AppConfig, AppEnv } from '../app.js'
 import { authUserId } from '../auth/middleware.js'
 import { ApiError, parseBody } from '../lib/errors.js'
 import { bookInputSchema } from '../shared/schemas.js'
-import type { BookSummary } from '../shared/types.js'
+import { searchGoogleBooks } from './googleBooks.js'
 import { searchOpenLibrary } from './openLibrary.js'
-import { createUserBook, ensureDescription, getBookDetails, resolveBook, searchLocalBooks, updateUserBook } from './service.js'
+import { createUserBook, ensureDescription, getBookDetails, mergeSearchResults, resolveBook, searchLocalBooks, updateUserBook } from './service.js'
 
-const dedupeKey = (b: BookSummary) => `${b.title}|${b.authors[0] ?? ''}`.toLowerCase().replace(/[^\p{L}\p{N}|]/gu, '')
+/** Below this many hits from our DB + Open Library, Google Books is asked too (it is better at Ukrainian books). */
+const GOOGLE_FALLBACK_BELOW = 8
 
-export function bookRoutes({ db, storage, externalApis }: AppConfig) {
+export function bookRoutes({ db, storage, externalApis, googleBooksKey }: AppConfig) {
+  const external = externalApis && { googleBooksKey }
   return new Hono<AppEnv>()
     .get('/search', async (c) => {
       const q = (c.req.query('q') ?? '').trim().slice(0, 100)
@@ -21,15 +23,20 @@ export function bookRoutes({ db, storage, externalApis }: AppConfig) {
         searchLocalBooks(db, q),
         externalApis ? searchOpenLibrary(q).catch(() => []) : Promise.resolve([]),
       ])
-      const seen = new Set(local.map(dedupeKey))
-      const items = [...local, ...remote.filter((b) => !seen.has(dedupeKey(b)))]
+      // Google only when needed: its free quota is small. Errors just mean fewer results.
+      const google =
+        externalApis && googleBooksKey && local.length + remote.length < GOOGLE_FALLBACK_BELOW
+          ? await searchGoogleBooks(q, googleBooksKey).catch((err: unknown) => (console.warn('Google Books search failed:', String(err)), []))
+          : []
+      const items = mergeSearchResults([local, remote, google])
+      console.info(`search "${q}": ${local.length} local, ${remote.length} openlibrary, ${google.length} google → ${items.length}`)
 
       // Same query → same answer for everyone: let browsers and Vercel's CDN reuse it
       c.header('Cache-Control', 'public, max-age=300, s-maxage=3600')
       return c.json(items)
     })
     .get('/:ref', async (c) => {
-      const book = await resolveBook(db, c.req.param('ref'), externalApis)
+      const book = await resolveBook(db, c.req.param('ref'), external)
       return c.json(await getBookDetails(db, book, c.var.userId))
     })
     // Loaded separately by the client after the page is shown (see ensureDescription)

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { fetchJson } from '../lib/fetchJson.js'
 import type { BookSummary } from '../shared/types.js'
+import { toIsbn13 } from './googleBooks.js'
 import type { NewBook } from './gutenberg.js'
 
 const BASE = 'https://openlibrary.org'
@@ -50,13 +51,36 @@ const workResponse = z.object({
 })
 const authorResponse = z.object({ name: z.string() })
 
+// A work has many editions; the search index summarizes them (median page count, all ISBNs and publishers)
+const editionsSummary = z.object({
+  docs: z.array(
+    z.object({
+      number_of_pages_median: z.number().optional(),
+      isbn: z.array(z.string()).optional(),
+      publisher: z.array(z.string()).optional(),
+    }),
+  ),
+})
+
+async function fetchEditionsSummary(workId: string) {
+  const url = `${BASE}/search.json?q=key:/works/${workId}&fields=number_of_pages_median,isbn,publisher&limit=1`
+  const doc = (await fetchJson(url, editionsSummary).catch(() => null))?.docs[0]
+  const pages = doc?.number_of_pages_median
+  return {
+    pageCount: pages && pages > 0 && pages <= 20000 ? Math.round(pages) : null,
+    isbn13: doc?.isbn?.map(toIsbn13).find((i) => i !== null) ?? null,
+    publisher: doc?.publisher?.[0]?.slice(0, 200) ?? null,
+  }
+}
+
 /** Full work data for saving into our books table. */
 export async function fetchOpenLibraryWork(workId: string): Promise<NewBook> {
   const work = await fetchJson(`${BASE}/works/${workId}.json`, workResponse)
   const authorKeys = (work.authors ?? []).slice(0, 3).map((a) => a.author.key)
-  const authors = await Promise.all(
-    authorKeys.map((key) => fetchJson(`${BASE}${key}.json`, authorResponse).then((a) => a.name).catch(() => null)),
-  )
+  const [editions, ...authors] = await Promise.all([
+    fetchEditionsSummary(workId),
+    ...authorKeys.map((key) => fetchJson(`${BASE}${key}.json`, authorResponse).then((a) => a.name).catch(() => null)),
+  ])
   const description = typeof work.description === 'string' ? work.description : work.description?.value
   const year = work.first_publish_date?.match(/\d{4}/)?.[0]
 
@@ -69,5 +93,6 @@ export async function fetchOpenLibraryWork(workId: string): Promise<NewBook> {
     description: description?.trim() ?? '',
     subjects: (work.subjects ?? []).slice(0, 8),
     firstPublishYear: year ? Number(year) : null,
+    ...editions,
   }
 }

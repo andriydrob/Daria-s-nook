@@ -63,7 +63,7 @@ export const loginAttempts = pgTable(
 // Postgres full-text vector. Drizzle has no built-in tsvector type, so we declare it.
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })
 
-export const bookSource = pgEnum('book_source', ['gutenberg', 'openlibrary', 'user'])
+export const bookSource = pgEnum('book_source', ['gutenberg', 'openlibrary', 'google', 'user'])
 
 // Metadata only (no book texts). Sources: Project Gutenberg catalog import, Open Library (saved on first view),
 // and books added by users themselves.
@@ -72,7 +72,7 @@ export const books = pgTable(
   {
     id: id(),
     source: bookSource('source').notNull(),
-    externalId: text('external_id'), // Gutenberg ebook number or Open Library work key ("OL45883W"); null for user books
+    externalId: text('external_id'), // Gutenberg ebook number, Open Library work key ("OL45883W") or Google volume id; null for user books
     title: text('title').notNull(),
     authors: text('authors').array().notNull().default(sql`'{}'::text[]`),
     coverUrl: text('cover_url'),
@@ -80,6 +80,9 @@ export const books = pgTable(
     subjects: text('subjects').array().notNull().default(sql`'{}'::text[]`),
     language: text('language'),
     firstPublishYear: smallint('first_publish_year'),
+    pageCount: smallint('page_count'),
+    isbn13: text('isbn13'),
+    publisher: text('publisher'),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     // Kept up to date by Postgres itself. nook_join is an IMMUTABLE wrapper (see migration 0000),
     // because generated columns only accept immutable functions and array_to_string is not one.
@@ -89,6 +92,7 @@ export const books = pgTable(
   (t) => [
     uniqueIndex('books_source_external_unique').on(t.source, t.externalId),
     index('books_search_idx').using('gin', t.search),
+    index('books_isbn13_idx').on(t.isbn13), // the same edition from another source is matched by ISBN
   ],
 ).enableRLS()
 

@@ -13,7 +13,7 @@ import { FormError, TextArea, TextField } from '../components/TextField'
 import { t } from '../i18n/uk'
 import { errorsFrom, validate, type FieldErrors } from '../lib/forms'
 
-type Values = { title: string; authors: string; year: string; description: string; coverUrl: string | null }
+type Values = { title: string; authors: string; year: string; pages: string; description: string; coverUrl: string | null }
 
 /** Add a book that isn't in any catalog, or edit one you added. */
 export function BookFormPage() {
@@ -31,6 +31,7 @@ export function BookFormPage() {
         title: b?.title ?? '',
         authors: b?.authors.join(', ') ?? '',
         year: b?.firstPublishYear?.toString() ?? '',
+        pages: b?.pageCount?.toString() ?? '',
         description: b?.description ?? '',
         coverUrl: b?.coverUrl ?? null,
       }}
@@ -61,6 +62,7 @@ function BookForm({ bookId, initial }: { bookId?: string; initial: Values }) {
       authors: values.authors.split(',').map((a) => a.trim()).filter(Boolean),
       description: values.description.trim() || null,
       firstPublishYear: values.year ? Number(values.year) : null,
+      pageCount: values.pages ? Number(values.pages) : null,
       coverUrl: values.coverUrl,
     })
     setErrors(result.errors ?? {})
@@ -78,6 +80,7 @@ function BookForm({ bookId, initial }: { bookId?: string; initial: Values }) {
         <TextField label={t.book.title} value={values.title} onChange={set('title')} error={errors.title} maxLength={300} />
         <TextField label={t.book.authors} hint={t.book.authorsHint} value={values.authors} onChange={set('authors')} error={errors.authors} />
         <TextField label={t.book.year} value={values.year} onChange={set('year')} error={errors.firstPublishYear} inputMode="numeric" pattern="-?[0-9]*" />
+        <TextField label={t.book.pages} value={values.pages} onChange={set('pages')} error={errors.pageCount} inputMode="numeric" pattern="[0-9]*" />
         <TextArea label={t.book.description} value={values.description} onChange={set('description')} error={errors.description} rows={6} maxLength={5000} />
         <FormError message={errors._} />
         <Button type="submit" disabled={save.isPending}>{save.isPending ? t.common.saving : t.common.save}</Button>
