@@ -43,6 +43,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label={t.nav.label}
+      style={{ viewTransitionName: 'tab-bar' }}
       className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md
                  md:inset-x-auto md:top-0 md:left-0 md:w-24 md:border-t-0 md:border-r md:pt-[env(safe-area-inset-top)]"
     >

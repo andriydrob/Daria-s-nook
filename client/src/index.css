@@ -188,6 +188,11 @@
 @keyframes nook-fade-out { to { opacity: 0; } }
 @keyframes nook-fade-in { from { opacity: 0; transform: translateY(6px); } }
 
+/* The tab bar stays put: as part of the page it would fade and slide up with it, so the buttons jumped */
+::view-transition-group(tab-bar) { animation: none; }
+::view-transition-old(tab-bar) { display: none; }
+::view-transition-new(tab-bar) { animation: none; }
+
 /* The cover glides between the book page and the reading screen instead of fading */
 ::view-transition-group(book-cover) {
   animation-duration: 380ms;

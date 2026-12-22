@@ -134,11 +134,18 @@ function NotificationsGroup() {
       setState(next)
       // Reminders fire at the reader's local hour, so the server needs this device's time zone
       if (next === 'on' && settings.timeZone !== deviceTimeZone()) save.mutate({ timeZone: deviceTimeZone() })
+      return next === 'on'
     } catch (err) {
       setError(err instanceof ApiError && err.code === 'push_disabled' ? t.settings.pushServerOff : errorsFrom(err).message)
+      return false
     }
   }
   const on = state === 'on'
+  // A toggle tapped before notifications are on asks for permission first, instead of silently doing nothing
+  const toggle = (change: Parameters<typeof save.mutate>[0]) => {
+    if (on) return save.mutate(change)
+    void turnOn().then((ok) => ok && save.mutate(change))
+  }
   const footer =
     error ||
     (state === 'ios-install' ? t.settings.pushIos : state === 'denied' ? t.settings.pushDenied : state === 'unsupported' ? t.settings.pushUnsupported : on ? t.settings.pushEnabled : undefined)
@@ -151,8 +158,8 @@ function NotificationsGroup() {
         label={t.settings.reminders}
         hint={on && settings.reminderHour !== null ? t.settings.reminderHint : undefined}
         checked={on && settings.reminderHour !== null}
-        disabled={!on}
-        onChange={(enabled) => save.mutate({ reminderHour: enabled ? DEFAULT_REMINDER_HOUR : null, timeZone: deviceTimeZone() })}
+        disabled={!on && state !== 'off'}
+        onChange={(enabled) => toggle({ reminderHour: enabled ? DEFAULT_REMINDER_HOUR : null, timeZone: deviceTimeZone() })}
       />
       {on && settings.reminderHour !== null && (
         <li>
@@ -176,16 +183,16 @@ function NotificationsGroup() {
         label={t.settings.friendsActivity}
         hint={t.settings.friendsActivityHint}
         checked={on && settings.notifyFriends}
-        disabled={!on}
-        onChange={(notifyFriends) => save.mutate({ notifyFriends })}
+        disabled={!on && state !== 'off'}
+        onChange={(notifyFriends) => toggle({ notifyFriends })}
       />
       <SettingsToggle
         icon={<IconBadge color="#8a63b8"><StarIcon filled /></IconBadge>}
         label={t.settings.recommendations}
         hint={t.settings.recommendationsHint}
         checked={on && settings.notifyRecommendations}
-        disabled={!on}
-        onChange={(notifyRecommendations) => save.mutate({ notifyRecommendations })}
+        disabled={!on && state !== 'off'}
+        onChange={(notifyRecommendations) => toggle({ notifyRecommendations })}
       />
       {on && <SettingsButton icon={<IconBadge color="#7a6a5c"><BellIcon /></IconBadge>} label={t.settings.pushOff} onClick={() => void disablePush().then(() => setState('off'))} />}
     </SettingsGroup>
