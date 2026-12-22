@@ -204,7 +204,9 @@ export const en: Strings = {
     today: 'Today',
     yesterday: 'Yesterday',
     pages: (n) => plural(n, 'page', 'pages'),
-    minutes: (n) => duration(n),
+    minutes: (n) => (n ? duration(n) : '< 1 min'),
+    sessionPages: (from, to) => `p. ${from} → ${to}`,
+    sessionsCount: (n) => plural(n, 'session', 'sessions'),
     speed: (n) => `${n} pages/h`,
   },
   stats: {

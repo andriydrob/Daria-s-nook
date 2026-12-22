@@ -205,7 +205,9 @@ export const uk = {
     today: 'Сьогодні',
     yesterday: 'Учора',
     pages: (n: number) => `${n} ${plural(n, ['сторінка', 'сторінки', 'сторінок'])}`,
-    minutes: (n: number) => duration(n),
+    minutes: (n: number) => (n ? duration(n) : '< 1 хв'),
+    sessionPages: (from: number, to: number) => `с. ${from} → ${to}`,
+    sessionsCount: (n: number) => `${n} ${plural(n, ['сеанс', 'сеанси', 'сеансів'])}`,
     speed: (n: number) => `${n} стор./год`,
   },
   stats: {

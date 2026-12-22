@@ -64,25 +64,25 @@ export function BookJournal({ book, reading }: Props) {
   )
 }
 
-type DiaryDay = { day: string; minutes: number; pages: number; speedMinutes: number; speedPages: number }
+type DiaryDay = { day: string; minutes: number; pages: number; sessions: ReadingSession[] }
 
+const clock = (iso: string) => formatDate(iso, { hour: '2-digit', minute: '2-digit' })
+
+/** Reading sessions grouped by day: the day's totals on top, then every sitting on its own line. */
 function Diary({ sessions, total }: { sessions: ReadingSession[]; total: number | null }) {
   const days: DiaryDay[] = []
   for (const s of sessions) {
     const day = localDay(s.startedAt)
     let entry = days.at(-1)
-    if (entry?.day !== day) days.push((entry = { day, minutes: 0, pages: 0, speedMinutes: 0, speedPages: 0 }))
+    if (entry?.day !== day) days.push((entry = { day, minutes: 0, pages: 0, sessions: [] }))
     entry.minutes += s.minutes
     entry.pages += s.endPage - s.startPage
-    // Same rule as the server's speed: only sittings of a minute or more count
-    if (s.minutes >= 1) {
-      entry.speedMinutes += s.minutes
-      entry.speedPages += s.endPage - s.startPage
-    }
+    entry.sessions.push(s)
   }
   const [[today, yesterday]] = useState(() => [localDay(new Date()), localDay(new Date(Date.now() - 86_400_000))])
   const label = (day: string) =>
     day === today ? t.reading.today : day === yesterday ? t.reading.yesterday : formatDate(`${day}T12:00:00`, { day: 'numeric', month: 'long' })
+  const percent = (pages: number) => (total ? `+${Math.round((pages / total) * 1000) / 10}%` : null)
 
   if (days.length === 0) return <p className="text-ink-muted">{t.reading.diaryEmpty}</p>
   return (
@@ -92,13 +92,30 @@ function Diary({ sessions, total }: { sessions: ReadingSession[]; total: number 
           <span aria-hidden="true" className="absolute top-1.5 -left-[7px] size-3 rounded-full border-2 border-accent bg-surface" />
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="font-semibold">{label(d.day)}</h3>
-            <span className="text-sm text-ink-muted">{t.reading.pages(d.pages)}</span>
+            <span className="text-sm text-ink-muted">
+              {t.reading.pages(d.pages)} · {t.reading.minutes(d.minutes)}
+            </span>
           </div>
-          <p className="mt-1 flex flex-wrap gap-x-3 text-sm text-ink-muted">
-            {total ? <strong className="font-serif text-lg text-ink">+{Math.round((d.pages / total) * 1000) / 10}%</strong> : null}
-            <span>{t.reading.minutes(d.minutes)}</span>
-            {d.speedMinutes > 0 && d.speedPages > 0 && <span>{t.reading.speed(Math.round((d.speedPages / d.speedMinutes) * 60))}</span>}
-          </p>
+          {/* Oldest first inside a day, so the sittings read like a timeline */}
+          <ol aria-label={t.reading.sessionsCount(d.sessions.length)} className="mt-2 flex flex-col gap-2">
+            {d.sessions.toReversed().map((s) => {
+              const pages = s.endPage - s.startPage
+              return (
+                <li key={s.id} className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2 px-3 py-2">
+                  <div className="min-w-0">
+                    <p className="font-semibold tabular-nums">{clock(s.startedAt)} – {clock(s.endedAt)}</p>
+                    <p className="text-sm text-ink-muted tabular-nums">
+                      {t.reading.sessionPages(s.startPage, s.endPage)} · {t.reading.minutes(s.minutes)}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <p className="font-serif text-lg font-semibold text-ink">{percent(pages) ?? `+${pages}`}</p>
+                    <p className="text-xs text-ink-muted">{t.reading.pages(pages)}</p>
+                  </div>
+                </li>
+              )
+            })}
+          </ol>
         </li>
       ))}
     </ol>
