@@ -17,4 +17,6 @@ jobs:
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           APP_URL: ${{ secrets.APP_URL }}
-        run: curl --fail-with-body --silent --show-error --max-time 120 -H "X-Cron-Secret: $CRON_SECRET" "$APP_URL/api/push/cron"
+        # Block scalar: in a plain one, the ": " inside the header would be read as a YAML key and break the file
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 120 -H "X-Cron-Secret: $CRON_SECRET" "$APP_URL/api/push/cron"
