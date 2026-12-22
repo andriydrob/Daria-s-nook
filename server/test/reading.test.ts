@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { readingSessions } from '../src/db/schema.js'
-import { pagesPerHour } from '../src/reading/service.js'
+import { pagesPerHour, tapDate } from '../src/reading/service.js'
 import type { ActiveSession, BookNote, BookDetails, BookReading, MonthStats, ReadingNow, Review, ShelfEntry } from '../src/shared/types.js'
 import { createTestApp, json, signUp } from './testApp.js'
 
@@ -78,6 +78,23 @@ describe('reading sessions', () => {
     await db.update(readingSessions).set({ pausedAt: new Date(Date.now() - 5 * 60_000) }).where(eq(readingSessions.id, session.id))
     const reading = (await (await app.request(`/api/reading/sessions/${session.id}/finish`, json({ endPage: 20 }, daria))).json()) as BookReading
     expect(reading.sessions[0]!.minutes).toBe(20)
+  })
+
+  it('records the moment of the tap, but only within a minute of the request', async () => {
+    const book = await createBook('Лісова пісня')
+    const tap = new Date(Date.now() - 5_000).toISOString()
+    const session = (await (await app.request('/api/reading/sessions', json({ bookId: book.id, at: tap }, daria))).json()) as ActiveSession
+    expect(session.startedAt).toBe(tap) // the request "took" 5 s: the timer still starts at the tap
+
+    // Older app versions send no body to pause/resume at all
+    const paused = await app.request(`/api/reading/sessions/${session.id}/pause`, { method: 'POST', headers: daria })
+    expect(paused.status).toBe(200)
+
+    const now = Date.parse('2026-12-22T12:00:00Z')
+    expect(tapDate(new Date(now - 3_000).toISOString(), now).getTime()).toBe(now - 3_000)
+    expect(tapDate(new Date(now - 3_600_000).toISOString(), now).getTime()).toBe(now) // an hour ago: not believed
+    expect(tapDate(new Date(now + 60_000).toISOString(), now).getTime()).toBe(now) // from the future: neither
+    expect(tapDate(undefined, now).getTime()).toBe(now)
   })
 
   it('keeps private notes per book', async () => {

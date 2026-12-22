@@ -71,10 +71,11 @@ export const endpoints = {
     api<void>(`/users/${encodeURIComponent(username)}/follow`, { method: following ? 'POST' : 'DELETE' }),
 
   activeSession: () => api<ActiveSession | null>('/reading/active'),
-  startSession: (bookId: string) => api<ActiveSession>('/reading/sessions', { method: 'POST', body: { bookId } }),
+  // `at` = the moment of the tap, so the timer doesn't jump by the network delay
+  startSession: (bookId: string, at: string) => api<ActiveSession>('/reading/sessions', { method: 'POST', body: { bookId, at } }),
   finishSession: (id: string, endPage: number) => api<BookReading>(`/reading/sessions/${id}/finish`, { method: 'POST', body: { endPage } }),
-  pauseSession: (id: string) => api<ActiveSession>(`/reading/sessions/${id}/pause`, { method: 'POST' }),
-  resumeSession: (id: string) => api<ActiveSession>(`/reading/sessions/${id}/resume`, { method: 'POST' }),
+  pauseSession: (id: string, at: string) => api<ActiveSession>(`/reading/sessions/${id}/pause`, { method: 'POST', body: { at } }),
+  resumeSession: (id: string, at: string) => api<ActiveSession>(`/reading/sessions/${id}/resume`, { method: 'POST', body: { at } }),
   notes: (bookId: string) => api<BookNote[]>(`/reading/books/${encodeURIComponent(bookId)}/notes`),
   addNote: (bookId: string, note: { body?: string; imageUrl?: string }) =>
     api<BookNote>(`/reading/books/${encodeURIComponent(bookId)}/notes`, { method: 'POST', body: note }),

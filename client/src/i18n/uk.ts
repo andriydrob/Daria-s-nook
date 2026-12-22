@@ -224,7 +224,8 @@ export const uk = {
       factTitle: 'Цікавий факт',
       nextFact: 'Ще факт 🎲',
       share: 'Поділитися',
-      shareText: (emoji: string, name: string, title: string) => `Я читаю «${title}» як ${emoji} ${name}! Daria's Nook`,
+      shareText: (emoji: string, name: string, title: string, speed: number, line: string) =>
+        `${emoji} Мій читацький звір — ${name}!\nЧитаю «${title}» зі швидкістю ${speed} стор./год.\n«${line}»\n\nА який звір ти? 📚 Daria's Nook`,
       facts: [
         'Слово «бібліотека» прийшло з грецької: biblion — «книга», thēkē — «сховище».',
         'У японській є слово «цундоку» — звичка купувати книжки й складати їх стосиком непрочитаними.',

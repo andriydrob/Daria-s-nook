@@ -49,7 +49,14 @@ export async function getActiveSession(db: Db, userId: string): Promise<ActiveSe
 }
 
 /** Starts the timer. The book moves to "Reading" if it isn't there yet (re-reading starts from page 0). */
-export async function startSession(db: Db, userId: string, bookRef: string, external: External): Promise<ActiveSession> {
+/** How far back a client's tap time is believed. Anything older, newer than now or missing → the server's own clock. */
+const MAX_TAP_DELAY_MS = 60_000
+export function tapDate(at: string | undefined, now = Date.now()) {
+  const time = at ? Date.parse(at) : NaN
+  return new Date(time <= now && time >= now - MAX_TAP_DELAY_MS ? time : now)
+}
+
+export async function startSession(db: Db, userId: string, bookRef: string, external: External, at?: string): Promise<ActiveSession> {
   const book = await resolveBook(db, bookRef, external)
   const active = await getActiveSession(db, userId)
   if (active?.book.id === book.id) return active
@@ -62,7 +69,7 @@ export async function startSession(db: Db, userId: string, bookRef: string, exte
       : await upsertShelfEntry(db, userId, book.id, { status: 'reading', ...(entry?.status === 'read' ? { currentPage: 0 } : {}) })
 
   try {
-    await db.insert(readingSessions).values({ userId, bookId: book.id, startPage: shelf.currentPage ?? 0 })
+    await db.insert(readingSessions).values({ userId, bookId: book.id, startPage: shelf.currentPage ?? 0, startedAt: tapDate(at) })
   } catch (err) {
     // Two taps from two devices at once: the unique index lets only one timer exist
     if ((err as { code?: string }).code === '23505') throw new ApiError(409, 'session_active', 'Таймер уже запущено')
@@ -83,17 +90,19 @@ async function findOwnActive(db: Db, userId: string, sessionId: string) {
 }
 
 /** Pauses the timer: time on pause is not counted as reading. Pausing twice changes nothing. */
-export async function pauseSession(db: Db, userId: string, sessionId: string): Promise<ActiveSession> {
+export async function pauseSession(db: Db, userId: string, sessionId: string, at?: string): Promise<ActiveSession> {
   const session = await findOwnActive(db, userId, sessionId)
-  if (!session.pausedAt) await db.update(readingSessions).set({ pausedAt: new Date() }).where(eq(readingSessions.id, session.id))
+  // Never before the start: a pause can't remove reading that hadn't begun
+  const pausedAt = new Date(Math.max(tapDate(at).getTime(), session.startedAt.getTime()))
+  if (!session.pausedAt) await db.update(readingSessions).set({ pausedAt }).where(eq(readingSessions.id, session.id))
   return (await getActiveSession(db, userId))!
 }
 
 /** Resumes a paused timer, adding the pause to the time that doesn't count. */
-export async function resumeSession(db: Db, userId: string, sessionId: string): Promise<ActiveSession> {
+export async function resumeSession(db: Db, userId: string, sessionId: string, at?: string): Promise<ActiveSession> {
   const session = await findOwnActive(db, userId, sessionId)
   if (session.pausedAt) {
-    const paused = Math.round((Date.now() - session.pausedAt.getTime()) / 1000)
+    const paused = Math.round((tapDate(at).getTime() - session.pausedAt.getTime()) / 1000)
     await db
       .update(readingSessions)
       .set({ pausedAt: null, pausedSeconds: session.pausedSeconds + Math.max(0, paused) })

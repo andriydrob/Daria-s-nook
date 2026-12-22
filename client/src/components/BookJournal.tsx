@@ -276,8 +276,11 @@ function AnimalCard({ pagesPerHour, title }: { pagesPerHour: number | null; titl
     )
   }
   const animal = t.reading.profile.animals[animalFor(pagesPerHour)]
-  const share = () =>
-    void navigator.share?.({ text: t.reading.profile.shareText(animal.emoji, animal.name, title), url: window.location.origin }).catch(() => {})
+  // The link goes inside the text: with a separate `url`, many iOS apps (Telegram, Instagram, Notes) keep only the link
+  const share = () => {
+    const text = t.reading.profile.shareText(animal.emoji, animal.name, title, pagesPerHour, animal.lines[line]!)
+    void navigator.share?.({ text: `${text}\n${window.location.origin}` }).catch(() => {})
+  }
 
   return (
     <div className="flex flex-col gap-2 rounded-2xl bg-gradient-to-br from-accent-soft to-forest-soft p-4">

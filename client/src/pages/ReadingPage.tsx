@@ -17,6 +17,8 @@ import { t } from '../i18n/uk'
 import { errorMessage } from '../lib/forms'
 import { authorsLine } from '../lib/format'
 
+const TIMER = ['timer']
+
 /** Reading screen: progress, a start/stop timer and the diary of past sittings. */
 export function ReadingPage() {
   const { id = '' } = useParams()
@@ -65,30 +67,50 @@ function Reading({ book, reading }: { book: BookDetails; reading: BookReading })
     queryClient.invalidateQueries({ queryKey: keys.myShelf })
     queryClient.invalidateQueries({ queryKey: keys.book(book.id), exact: true })
   }
-  // Timer taps update the screen at once and the server confirms afterwards: no waiting for the network
+  // Timer taps update the screen at once and the server confirms afterwards: no waiting for the network.
+  // Every tap sends its own time (`at`), so the server stores the same moments the screen already shows.
+  const readingKey = keys.bookReading(book.id)
   const setActive = (next: (a: ActiveSession) => ActiveSession | null) =>
-    queryClient.setQueryData<BookReading>(keys.bookReading(book.id), (r) => r && { ...r, active: r.active && next(r.active) })
-  const now = () => new Date().toISOString()
+    queryClient.setQueryData<BookReading>(readingKey, (r) => r && { ...r, active: r.active && next(r.active) })
+  // A refetch that was already on its way would bring back the state from before this tap
+  const beforeTap = () => queryClient.cancelQueries({ queryKey: readingKey })
+  // Refresh from the server only after the last of quick taps, so it can't undo the ones still in flight
+  const afterTap = () => {
+    if (queryClient.isMutating({ mutationKey: TIMER }) <= 1) refresh()
+  }
+  // The real session id: a pause tapped right after start waits (scope) until the start has returned it
+  const sessionId = () => queryClient.getQueryData<BookReading>(readingKey)?.active?.id ?? ''
+  const timer = { mutationKey: TIMER, scope: { id: 'timer' }, onSettled: afterTap }
 
   const start = useMutation({
-    mutationFn: () => endpoints.startSession(book.id),
-    onMutate: () =>
-      queryClient.setQueryData<BookReading>(keys.bookReading(book.id), (r) =>
-        r && { ...r, active: { id: '', startedAt: now(), pausedAt: null, pausedSeconds: 0, startPage: current, book, totalPages: total } },
-      ),
-    onSettled: refresh,
+    ...timer,
+    mutationFn: (at: string) => endpoints.startSession(book.id, at),
+    onMutate: async (at) => {
+      await beforeTap()
+      queryClient.setQueryData<BookReading>(readingKey, (r) =>
+        r && { ...r, active: { id: '', startedAt: at, pausedAt: null, pausedSeconds: 0, startPage: current, book, totalPages: total } },
+      )
+    },
+    // Only the id is new: the times on screen are already right, and a pause may have been tapped meanwhile
+    onSuccess: (session) => setActive((a) => ({ ...a, id: session.id })),
   })
   const pause = useMutation({
-    mutationFn: (id: string) => endpoints.pauseSession(id),
-    onMutate: () => setActive((a) => ({ ...a, pausedAt: now() })),
-    onSettled: refresh,
+    ...timer,
+    mutationFn: (at: string) => endpoints.pauseSession(sessionId(), at),
+    onMutate: async (at) => {
+      await beforeTap()
+      setActive((a) => ({ ...a, pausedAt: at }))
+    },
   })
   const resume = useMutation({
-    mutationFn: (id: string) => endpoints.resumeSession(id),
-    onMutate: () =>
-      setActive((a) => ({ ...a, pausedAt: null, pausedSeconds: a.pausedSeconds + (a.pausedAt ? (Date.now() - Date.parse(a.pausedAt)) / 1000 : 0) })),
-    onSettled: refresh,
+    ...timer,
+    mutationFn: (at: string) => endpoints.resumeSession(sessionId(), at),
+    onMutate: async (at) => {
+      await beforeTap()
+      setActive((a) => ({ ...a, pausedAt: null, pausedSeconds: a.pausedSeconds + (a.pausedAt ? Math.round((Date.parse(at) - Date.parse(a.pausedAt)) / 1000) : 0) }))
+    },
   })
+  const tapNow = () => new Date().toISOString()
   const timerError = start.error ?? pause.error ?? resume.error
 
   return (
@@ -120,7 +142,7 @@ function Reading({ book, reading }: { book: BookDetails; reading: BookReading })
               <p className="sr-only">{t.reading.paused}</p>
               <Elapsed timer={active} className="font-serif text-6xl font-semibold text-ink-muted" />
               <div className="flex w-full max-w-sm flex-col gap-3">
-                <Button onClick={() => resume.mutate(active.id)}>{t.reading.resume}</Button>
+                <Button onClick={() => resume.mutate(tapNow())}>{t.reading.resume}</Button>
                 <Button variant="secondary" onClick={() => setStopping(true)}>{t.reading.finish}</Button>
               </div>
             </>
@@ -150,9 +172,7 @@ function Reading({ book, reading }: { book: BookDetails; reading: BookReading })
                 <div className="flex items-center gap-4">
                   <button
                     type="button"
-                    onClick={() => (activeHere ? pause.mutate(active.id) : start.mutate())}
-                    // The optimistic session has no id until the server answers
-                    disabled={start.isPending}
+                    onClick={() => (activeHere ? pause.mutate(tapNow()) : start.mutate(tapNow()))}
                     aria-label={activeHere ? t.reading.stop : t.reading.start}
                     className="flex size-24 items-center justify-center rounded-full border-4 border-ink/15 bg-surface shadow-soft transition-transform active:scale-95"
                   >
@@ -249,8 +269,9 @@ type StopProps = {
 
 function StopSheet({ open, sessionId, startPage, total, onClose, onDone }: StopProps) {
   const [page, setPage] = useState(String(startPage))
-  const finish = useMutation({ mutationFn: (endPage: number) => endpoints.finishSession(sessionId, endPage), onSuccess: (result, endPage) => onDone(endPage, result) })
-  const discard = useMutation({ mutationFn: () => endpoints.cancelSession(sessionId), onSuccess: () => onDone(startPage, null) })
+  // Same queue as the timer taps: finishing waits for a pause that is still on its way
+  const finish = useMutation({ scope: { id: 'timer' }, mutationFn: (endPage: number) => endpoints.finishSession(sessionId, endPage), onSuccess: (result, endPage) => onDone(endPage, result) })
+  const discard = useMutation({ scope: { id: 'timer' }, mutationFn: () => endpoints.cancelSession(sessionId), onSuccess: () => onDone(startPage, null) })
 
   return (
     <Sheet open={open} onClose={onClose} title={t.reading.whereStopped}>

@@ -223,7 +223,8 @@ export const en: Strings = {
       factTitle: 'Fun fact',
       nextFact: 'Another fact 🎲',
       share: 'Share',
-      shareText: (emoji, name, title) => `I’m reading “${title}” like a ${emoji} ${name}! Daria's Nook`,
+      shareText: (emoji, name, title, speed, line) =>
+        `${emoji} My reading animal is the ${name}!\nReading “${title}” at ${speed} pages an hour.\n“${line}”\n\nWhich animal are you? 📚 Daria's Nook`,
       facts: [
         'The word “library” in many languages comes from Greek: biblion, “book”, and thēkē, “storage”.',
         'Japanese has a word, tsundoku, for buying books and letting them pile up unread.',

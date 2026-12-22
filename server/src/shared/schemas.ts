@@ -107,7 +107,12 @@ export const noteSchema = z
   .refine((n) => n.body || n.imageUrl, { error: 'Напиши щось або додай фото', path: ['body'] })
 
 export const finishSessionSchema = z.object({ endPage: pageNumber })
-export const startSessionSchema = z.object({ bookId: z.string().min(1).max(64) })
+// `at` = when the reader tapped. The request reaches the server a moment later (seconds on a cold start),
+// and using the arrival time would make the timer jump. The server only trusts it within a short window.
+const tapTime = z.iso.datetime().optional()
+export const startSessionSchema = z.object({ bookId: z.string().min(1).max(64), at: tapTime })
+/** Optional body: older app versions send none. */
+export const timerTapSchema = z.object({ at: tapTime }).optional()
 
 export const uploadRequestSchema = z.object({
   bucket: z.enum(['avatars', 'covers', 'notes']),

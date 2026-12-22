@@ -2,7 +2,7 @@ import { Hono } from 'hono'
 import type { AppConfig, AppEnv } from '../app.js'
 import { authUserId } from '../auth/middleware.js'
 import { parseBody } from '../lib/errors.js'
-import { finishSessionSchema, noteSchema, startSessionSchema } from '../shared/schemas.js'
+import { finishSessionSchema, noteSchema, startSessionSchema, timerTapSchema } from '../shared/schemas.js'
 import { addNote, deleteNote, listNotes } from './notes.js'
 import {
   cancelSession,
@@ -22,15 +22,21 @@ export function readingRoutes({ db, externalApis, googleBooksKey, storage }: App
   return new Hono<AppEnv>()
     .get('/active', async (c) => c.json(await getActiveSession(db, authUserId(c))))
     .post('/sessions', async (c) => {
-      const { bookId } = await parseBody(c, startSessionSchema)
-      return c.json(await startSession(db, authUserId(c), bookId, externalApis && { googleBooksKey }), 201)
+      const { bookId, at } = await parseBody(c, startSessionSchema)
+      return c.json(await startSession(db, authUserId(c), bookId, externalApis && { googleBooksKey }, at), 201)
     })
     .post('/sessions/:id/finish', async (c) => {
       const { endPage } = await parseBody(c, finishSessionSchema)
       return c.json(await finishSession(db, authUserId(c), c.req.param('id'), endPage))
     })
-    .post('/sessions/:id/pause', async (c) => c.json(await pauseSession(db, authUserId(c), c.req.param('id'))))
-    .post('/sessions/:id/resume', async (c) => c.json(await resumeSession(db, authUserId(c), c.req.param('id'))))
+    .post('/sessions/:id/pause', async (c) => {
+      const body = await parseBody(c, timerTapSchema)
+      return c.json(await pauseSession(db, authUserId(c), c.req.param('id'), body?.at))
+    })
+    .post('/sessions/:id/resume', async (c) => {
+      const body = await parseBody(c, timerTapSchema)
+      return c.json(await resumeSession(db, authUserId(c), c.req.param('id'), body?.at))
+    })
     .delete('/sessions/:id', async (c) => {
       await cancelSession(db, authUserId(c), c.req.param('id'))
       return c.body(null, 204)
