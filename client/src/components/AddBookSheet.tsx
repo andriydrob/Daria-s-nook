@@ -11,6 +11,7 @@ import { BarcodeScanner } from './BarcodeScanner'
 import { BookRow, BookRowSkeleton } from './BookRow'
 import { Button } from './Button'
 import { BarcodeIcon, ClockIcon, PlusIcon, SearchIcon } from './icons'
+import { ShelfButton } from './ShelfButton'
 import { Sheet } from './Sheet'
 
 type Mode = 'search' | 'scan' | 'history'
@@ -93,7 +94,12 @@ export function AddBookSheet({ open, onClose }: { open: boolean; onClose: () => 
             ) : (
               // Any click on a result navigates; closing the sheet lets the book page show
               <ul onClick={close} className="-mx-5">
-                {results.data?.slice(0, 15).map((book) => <li key={book.id}><BookRow book={book} /></li>)}
+                {results.data?.slice(0, 15).map((book) => (
+                  <li key={book.id} className="border-b border-line pb-3 last:border-0">
+                    <BookRow book={book} />
+                    <div className="px-5"><ShelfButton bookId={book.id} title={book.title} /></div>
+                  </li>
+                ))}
               </ul>
             )}
           </>

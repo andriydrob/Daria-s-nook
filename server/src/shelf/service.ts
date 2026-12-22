@@ -7,6 +7,10 @@ import { ApiError } from '../lib/errors.js'
 import type { ShelfEntryInput } from '../shared/schemas.js'
 import type { ActivityType, ShelfEntry, ShelfItem, ShelfStatus } from '../shared/types.js'
 
+// The same "ol-…" / "gb-…" ids that search results (books/openLibrary.ts, googleBooks.ts) use
+const catalogRef = (source: string, externalId: string | null) =>
+  !externalId ? null : source === 'openlibrary' ? `ol-${externalId}` : source === 'google' ? `gb-${externalId}` : null
+
 const activityFor: Record<ShelfStatus, ActivityType> = {
   want_to_read: 'want_to_read',
   reading: 'started_reading',
@@ -114,7 +118,7 @@ export async function listShelf(
 ): Promise<ShelfItem[]> {
   const query = options.q ? toPrefixQuery(options.q) : null
   const rows = await db
-    .select({ entry: userBooks, book: bookSummaryColumns })
+    .select({ entry: userBooks, book: bookSummaryColumns, externalId: books.externalId })
     .from(userBooks)
     .innerJoin(books, eq(books.id, userBooks.bookId))
     .where(
@@ -127,7 +131,7 @@ export async function listShelf(
     .orderBy(...orderBy[options.sort ?? 'recent'])
     .limit(1000)
 
-  return rows.map((r) => ({ ...toShelfEntry(r.entry), book: toBookSummary(r.book) }))
+  return rows.map((r) => ({ ...toShelfEntry(r.entry), book: toBookSummary(r.book), catalogRef: catalogRef(r.book.source, r.externalId) }))
 }
 
 const STATUSES = new Set<string>(['want_to_read', 'reading', 'read'])

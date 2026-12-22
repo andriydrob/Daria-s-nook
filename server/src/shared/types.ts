@@ -69,7 +69,8 @@ export type ShelfEntry = {
   updatedAt: string
 }
 
-export type ShelfItem = ShelfEntry & { book: BookSummary }
+/** `catalogRef` is the id search results use for this book ("ol-…", "gb-…"), so the app can match them to the shelf. */
+export type ShelfItem = ShelfEntry & { book: BookSummary; catalogRef: string | null }
 
 export type BookDetails = BookSummary & {
   description: string | null

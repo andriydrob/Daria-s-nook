@@ -98,6 +98,15 @@ describe('auth', () => {
     expect((await refresh(refreshCookie(retry))).status).toBe(401)
   })
 
+  it('survives a refresh that is cut off mid-request (the page reloads while rotating)', async () => {
+    const refresh = (cookie: string) => app.request('/api/auth/refresh', { method: 'POST', headers: { Cookie: cookie } })
+    const first = refreshCookie(await register())
+    // Both start from the same cookie at the same time, as when a reload interrupts the first request
+    const [a, b] = await Promise.all([refresh(first), refresh(first)])
+    expect([a.status, b.status]).toEqual([200, 200])
+    expect((await refresh(refreshCookie(b))).status).toBe(200)
+  })
+
   it('logout revokes the refresh token', async () => {
     const cookie = refreshCookie(await register())
     expect((await app.request('/api/auth/logout', { method: 'POST', headers: { Cookie: cookie } })).status).toBe(204)

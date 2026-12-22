@@ -10,8 +10,9 @@ import { BookCover } from '../components/BookCover'
 import { Button } from '../components/Button'
 import { buttonClass } from '../components/buttonStyles'
 import { ErrorState } from '../components/ErrorState'
-import { CheckIcon, ExternalIcon, HeartIcon, PlusIcon } from '../components/icons'
+import { CheckIcon, ExternalIcon, HeartIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
+import { ShelfButton } from '../components/ShelfButton'
 import { ShelfEditor } from '../components/ShelfEditor'
 import { Skeleton } from '../components/Skeleton'
 import { Stars } from '../components/StarRating'
@@ -79,9 +80,12 @@ export function BookPage() {
           </div>
 
           {b.myShelf?.status === 'reading' && <ReadingProgress book={b} />}
-          {signedIn ? (
-            <Button variant={b.myShelf ? 'secondary' : 'primary'} onClick={() => setEditorOpen(true)} className="w-full max-w-xs">
-              {b.myShelf ? <><CheckIcon /> {t.shelf.status[b.myShelf.status]}</> : <><PlusIcon /> {t.book.addToShelf}</>}
+          {signedIn && !b.myShelf ? (
+            // Not on a shelf yet: one tap makes it "want to read", the arrow picks another status
+            <div className="w-full max-w-xs"><ShelfButton bookId={b.id} title={b.title} /></div>
+          ) : signedIn && b.myShelf ? (
+            <Button variant="secondary" onClick={() => setEditorOpen(true)} className="w-full max-w-xs">
+              <CheckIcon /> {t.shelf.status[b.myShelf.status]}
             </Button>
           ) : (
             <Link to="/login" state={{ from: `/books/${b.id}` }} className={`${buttonClass()} w-full max-w-xs`}>{t.book.addToShelf}</Link>

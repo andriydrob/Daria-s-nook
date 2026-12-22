@@ -115,41 +115,46 @@ async function insertToken(db: Db, userId: string) {
  */
 export async function rotateSession(db: Db, token: string): Promise<{ user: User; token: string }> {
   const unauthorized = new ApiError(401, 'invalid_session', 'Сесія завершилась, увійди знову')
+  const tokenHash = hashToken(token)
 
-  const [row] = await db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, hashToken(token)))
-  if (!row) throw unauthorized
+  // Two passes at most: if a parallel request rotates this token between our read and our write, read it again
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const [row] = await db.select().from(refreshTokens).where(eq(refreshTokens.tokenHash, tokenHash))
+    if (!row || row.expiresAt <= new Date()) throw unauthorized
 
-  if (row.expiresAt <= new Date()) throw unauthorized
-
-  if (row.revokedAt) {
-    // Revoke the successor only if it's still unused; the isNull condition makes this atomic
-    const lostSuccessor = row.replacedById
-      ? await db
-          .update(refreshTokens)
-          .set({ revokedAt: new Date() })
-          .where(and(eq(refreshTokens.id, row.replacedById), isNull(refreshTokens.revokedAt), isNull(refreshTokens.replacedById)))
-          .returning({ id: refreshTokens.id })
-      : []
-    if (!lostSuccessor.length) {
-      await revokeAllSessions(db, row.userId)
-      throw unauthorized
+    if (row.revokedAt) {
+      // Revoke the successor only if it's still unused; the isNull conditions make this atomic.
+      // No successor at all (logged out, or a dropped successor) counts as a copied token too.
+      const lostSuccessor = row.replacedById
+        ? await db
+            .update(refreshTokens)
+            .set({ revokedAt: new Date() })
+            .where(and(eq(refreshTokens.id, row.replacedById), isNull(refreshTokens.revokedAt)))
+            .returning({ id: refreshTokens.id })
+        : []
+      if (!lostSuccessor.length) {
+        await revokeAllSessions(db, row.userId) // the successor was already used: this token was copied
+        throw unauthorized
+      }
     }
-  } else {
-    // The isNull condition makes the revoke atomic: two parallel refreshes can't both succeed with one token
-    const revoked = await db
+
+    const next = await insertToken(db, row.userId)
+    // Revoked and linked to its successor in one write, so no other request ever sees "revoked, no successor yet"
+    const rotated = await db
       .update(refreshTokens)
-      .set({ revokedAt: new Date() })
-      .where(and(eq(refreshTokens.id, row.id), isNull(refreshTokens.revokedAt)))
+      .set({ revokedAt: row.revokedAt ?? new Date(), replacedById: next.id })
+      .where(and(eq(refreshTokens.id, row.id), row.revokedAt ? eq(refreshTokens.replacedById, row.replacedById!) : isNull(refreshTokens.revokedAt)))
       .returning({ id: refreshTokens.id })
-    if (!revoked.length) throw unauthorized
+    if (!rotated.length) {
+      await db.delete(refreshTokens).where(eq(refreshTokens.id, next.id))
+      continue
+    }
+
+    const [user] = await db.select().from(users).where(eq(users.id, row.userId))
+    if (!user) throw unauthorized
+    return { user, token: next.token }
   }
-
-  const [user] = await db.select().from(users).where(eq(users.id, row.userId))
-  if (!user) throw unauthorized
-
-  const next = await insertToken(db, user.id)
-  await db.update(refreshTokens).set({ replacedById: next.id }).where(eq(refreshTokens.id, row.id))
-  return { user, token: next.token }
+  throw unauthorized
 }
 
 export async function revokeSession(db: Db, token: string) {

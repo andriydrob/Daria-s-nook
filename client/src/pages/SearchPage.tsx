@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useSearchParams } from 'react-router'
 import { endpoints } from '../api/endpoints'
 import { BookRow, BookRowSkeleton } from '../components/BookRow'
+import { ShelfButton } from '../components/ShelfButton'
 import { buttonClass } from '../components/buttonStyles'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
@@ -75,10 +76,11 @@ export function SearchPage() {
         ) : books.data?.length ? (
           <ul>
             {books.data.map((book) => (
-              <li key={book.id}>
+              <li key={book.id} className="border-b border-line pb-3 last:border-0">
                 <BookRow book={book}>
                   <span className="mt-1 inline-block rounded-full bg-surface-2 px-2 py-0.5 text-xs font-semibold text-ink-muted">{t.search.sources[book.source]}</span>
                 </BookRow>
+                <div className="px-5"><ShelfButton bookId={book.id} title={book.title} /></div>
               </li>
             ))}
           </ul>
