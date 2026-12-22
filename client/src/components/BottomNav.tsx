@@ -22,14 +22,16 @@ function Tab({ to, label, Icon }: TabProps) {
         to={to}
         end={to === '/'}
         viewTransition
-        className="group flex min-h-14 flex-col items-center justify-center gap-0.5 text-[0.7rem] font-semibold text-ink-muted
-                   aria-[current=page]:text-accent"
+        className="group flex min-h-16 items-center justify-center px-1 text-[0.7rem] font-semibold text-ink-muted aria-[current=page]:text-accent"
       >
-        {/* Pill behind the active icon, like native Material 3 / iOS 18 tab bars */}
-        <span className="flex h-7 w-14 items-center justify-center rounded-full transition-colors group-aria-[current=page]:bg-accent-soft">
+        {/* A big pill around both icon and label (like iOS 26 / Material 3): easy to spot and a large target to hit */}
+        <span
+          className="flex w-full max-w-20 flex-col items-center gap-0.5 rounded-2xl py-1.5 transition-[background-color,transform] duration-200
+                     group-active:scale-90 group-active:bg-surface-2 group-aria-[current=page]:bg-accent-soft"
+        >
           <Icon />
+          {label}
         </span>
-        {label}
       </NavLink>
     </li>
   )
@@ -52,7 +54,7 @@ export function BottomNav() {
             onClick={() => setAdding(true)}
             aria-label={t.nav.add}
             aria-haspopup="dialog"
-            className="flex size-12 items-center justify-center rounded-full bg-accent text-white shadow-soft transition-transform active:scale-90"
+            className="flex size-14 items-center justify-center rounded-full bg-accent text-white shadow-soft transition-transform active:scale-90"
           >
             <PlusIcon strokeWidth={2.4} />
           </button>
