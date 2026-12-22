@@ -21,6 +21,26 @@ export function Sheet({ open, onClose, title, children }: Props) {
     if (!open && dialog?.open) dialog.close()
   }, [open])
 
+  // iOS doesn't shrink the page for the on-screen keyboard, it just covers the bottom of it.
+  // visualViewport tells how much is hidden; the sheet is lifted by exactly that much.
+  useEffect(() => {
+    const viewport = window.visualViewport
+    const dialog = ref.current
+    if (!open || !viewport || !dialog) return
+    const update = () => {
+      const covered = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)
+      dialog.style.setProperty('--keyboard', `${Math.round(covered)}px`)
+    }
+    update()
+    viewport.addEventListener('resize', update)
+    viewport.addEventListener('scroll', update)
+    return () => {
+      viewport.removeEventListener('resize', update)
+      viewport.removeEventListener('scroll', update)
+      dialog.style.removeProperty('--keyboard')
+    }
+  }, [open])
+
   return (
     <dialog
       ref={ref}
@@ -28,7 +48,7 @@ export function Sheet({ open, onClose, title, children }: Props) {
       onClose={onClose}
       // A click on the backdrop lands on the <dialog> element itself, not on its content
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      className="nook-sheet m-0 mt-auto max-h-[90dvh] w-full max-w-none overflow-y-auto rounded-t-[1.75rem] bg-surface p-0 text-ink shadow-soft
+      className="nook-sheet m-0 mt-auto mb-[var(--keyboard,0px)] max-h-[calc(90dvh-var(--keyboard,0px))] w-full max-w-none overflow-y-auto rounded-t-[1.75rem] bg-surface p-0 text-ink shadow-soft
                  backdrop:bg-black/40 md:m-auto md:max-w-lg md:rounded-[1.75rem]"
     >
       <div className="px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+1.25rem)]">
