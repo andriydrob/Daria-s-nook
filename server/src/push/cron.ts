@@ -1,35 +1,8 @@
-import { and, desc, eq, gte, inArray, lt, sql } from 'drizzle-orm'
-import { alias } from 'drizzle-orm/pg-core'
+import { and, eq, gte, sql } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
-import { activities, books, follows, userBooks, users } from '../db/schema.js'
+import { books, follows, userBooks, users } from '../db/schema.js'
 import { sendPush, type PushConfig, type PushMessage } from './send.js'
-
-type Lang = 'uk' | 'en'
-const lang = (l: string): Lang => (l === 'en' ? 'en' : 'uk')
-
-// Notification texts live here, not in the client bundle: the server sends them while the app is closed
-const texts = {
-  uk: {
-    reminderTitle: 'Час почитати 📖',
-    reminder: (title: string | null) => (title ? `«${title}» чекає на тебе` : 'Кілька сторінок перед сном?'),
-    friendsTitle: 'Новини від друзів',
-    started: (name: string, title: string) => `${name} почав(-ла) «${title}»`,
-    finished: (name: string, title: string) => `${name} дочитав(-ла) «${title}»`,
-    more: (n: number) => ` і ще ${n}`,
-    recommendTitle: 'Що почитати далі ✨',
-    recommend: (title: string, author: string) => `«${title}»${author ? `, ${author}` : ''}: друзям сподобалось`,
-  },
-  en: {
-    reminderTitle: 'Time to read 📖',
-    reminder: (title: string | null) => (title ? `“${title}” is waiting for you` : 'A few pages before bed?'),
-    friendsTitle: 'News from friends',
-    started: (name: string, title: string) => `${name} started “${title}”`,
-    finished: (name: string, title: string) => `${name} finished “${title}”`,
-    more: (n: number) => ` and ${n} more`,
-    recommendTitle: 'What to read next ✨',
-    recommend: (title: string, author: string) => `“${title}”${author ? ` by ${author}` : ''}: your friends loved it`,
-  },
-} satisfies Record<Lang, unknown>
+import { lang, texts } from './texts.js'
 
 /** Recommendations go out once a week: Sunday, 11:00 in the reader's own time zone. */
 const RECOMMEND_DAY = 0
@@ -41,16 +14,12 @@ const hasDevice = sql`exists(select 1 from push_subscriptions ps where ps.user_i
 const localHour = sql<number>`extract(hour from now() at time zone "users"."time_zone")::int`
 
 /**
- * The hourly job. Each part only looks at "this hour", so running it twice in an hour can repeat a
- * message, but a missed run never floods anyone later.
+ * The hourly job: only what depends on the clock. Friends' news goes out the moment it happens (notify.ts).
+ * Each part only looks at "this hour", so a missed run never floods anyone later.
  */
-export async function runHourly(db: Db, push: PushConfig, now: Date) {
-  const [reminders, digests, recommendations] = await Promise.all([
-    sendReminders(db, push),
-    sendFriendDigests(db, push, now),
-    sendRecommendations(db, push),
-  ])
-  return { reminders, digests, recommendations }
+export async function runHourly(db: Db, push: PushConfig) {
+  const [reminders, recommendations] = await Promise.all([sendReminders(db, push), sendRecommendations(db, push)])
+  return { reminders, recommendations }
 }
 
 /** "Time to read" at the hour the reader chose, unless they already read today. */
@@ -78,52 +47,6 @@ async function sendReminders(db: Db, push: PushConfig) {
     }),
   )
   return due.length
-}
-
-/** One message per reader about friends who started or finished a book during the previous hour. */
-async function sendFriendDigests(db: Db, push: PushConfig, now: Date) {
-  const hourEnd = new Date(now)
-  hourEnd.setUTCMinutes(0, 0, 0)
-  const hourStart = new Date(hourEnd.getTime() - 60 * 60 * 1000)
-
-  const friend = alias(users, 'friend')
-  const rows = await db
-    .select({
-      recipientId: users.id,
-      language: users.language,
-      friendName: friend.displayName,
-      type: activities.type,
-      title: books.title,
-      bookId: books.id,
-    })
-    .from(activities)
-    .innerJoin(follows, and(eq(follows.followeeId, activities.userId), eq(follows.accepted, true)))
-    .innerJoin(users, eq(users.id, follows.followerId))
-    .innerJoin(friend, eq(friend.id, activities.userId))
-    .innerJoin(books, eq(books.id, activities.bookId))
-    .where(
-      and(
-        inArray(activities.type, ['started_reading', 'finished_reading']),
-        gte(activities.createdAt, hourStart),
-        lt(activities.createdAt, hourEnd),
-        eq(users.notifyFriends, true),
-        hasDevice,
-      ),
-    )
-    .orderBy(desc(activities.createdAt))
-
-  const byRecipient = new Map<string, typeof rows>()
-  for (const r of rows) byRecipient.set(r.recipientId, [...(byRecipient.get(r.recipientId) ?? []), r])
-  await Promise.all(
-    [...byRecipient].map(([recipientId, items]) => {
-      const first = items[0]!
-      const t = texts[lang(first.language)]
-      const line = first.type === 'finished_reading' ? t.finished(first.friendName, first.title) : t.started(first.friendName, first.title)
-      const body = items.length > 1 ? line + t.more(items.length - 1) : line
-      return sendPush(db, push, recipientId, { title: t.friendsTitle, body, url: items.length > 1 ? '/' : `/books/${first.bookId}`, tag: 'friends' })
-    }),
-  )
-  return byRecipient.size
 }
 
 /** Weekly: the book friends rated highest lately that isn't on the reader's shelves yet. */

@@ -18,12 +18,12 @@ import {
 } from './service.js'
 
 /** Reading timer, per-book diary and monthly stats. Everything here is the signed-in reader's own data. */
-export function readingRoutes({ db, externalApis, googleBooksKey, storage }: AppConfig) {
+export function readingRoutes({ db, externalApis, googleBooksKey, storage, push }: AppConfig) {
   return new Hono<AppEnv>()
     .get('/active', async (c) => c.json(await getActiveSession(db, authUserId(c))))
     .post('/sessions', async (c) => {
       const { bookId, at } = await parseBody(c, startSessionSchema)
-      return c.json(await startSession(db, authUserId(c), bookId, externalApis && { googleBooksKey }, at), 201)
+      return c.json(await startSession(db, authUserId(c), bookId, { external: externalApis && { googleBooksKey }, push }, at), 201)
     })
     .post('/sessions/:id/finish', async (c) => {
       const { endPage } = await parseBody(c, finishSessionSchema)

@@ -4,8 +4,9 @@ import { bookSummaryColumns, resolveBook, toBookSummary } from '../books/service
 import type { Db } from '../db/client.js'
 import { books, follows, readingSessions, userBooks, users } from '../db/schema.js'
 import { ApiError } from '../lib/errors.js'
-import { upsertShelfEntry } from '../shelf/service.js'
+import type { PushConfig } from '../push/send.js'
 import type { ActiveSession, BookReading, MonthStats, ReadingNow, ReadingSession } from '../shared/types.js'
+import { upsertShelfEntry } from '../shelf/service.js'
 import { acceptedFolloweesOf, userLiteColumns } from '../users/service.js'
 
 /** A timer left running overnight would ruin the stats: a session counts for at most this long. */
@@ -56,7 +57,14 @@ export function tapDate(at: string | undefined, now = Date.now()) {
   return new Date(time <= now && time >= now - MAX_TAP_DELAY_MS ? time : now)
 }
 
-export async function startSession(db: Db, userId: string, bookRef: string, external: External, at?: string): Promise<ActiveSession> {
+export async function startSession(
+  db: Db,
+  userId: string,
+  bookRef: string,
+  options: { external: External; push: PushConfig | null },
+  at?: string,
+): Promise<ActiveSession> {
+  const { external } = options
   const book = await resolveBook(db, bookRef, external)
   const active = await getActiveSession(db, userId)
   if (active?.book.id === book.id) return active
@@ -66,7 +74,7 @@ export async function startSession(db: Db, userId: string, bookRef: string, exte
   const shelf =
     entry?.status === 'reading'
       ? { currentPage: entry.currentPage }
-      : await upsertShelfEntry(db, userId, book.id, { status: 'reading', ...(entry?.status === 'read' ? { currentPage: 0 } : {}) })
+      : await upsertShelfEntry(db, userId, book.id, { status: 'reading', ...(entry?.status === 'read' ? { currentPage: 0 } : {}) }, options)
 
   try {
     await db.insert(readingSessions).values({ userId, bookId: book.id, startPage: shelf.currentPage ?? 0, startedAt: tapDate(at) })

@@ -356,7 +356,7 @@ export const en: Strings = {
     reminderHour: 'Remind me at',
     reminderHint: 'Only if you haven’t read yet that day',
     friendsActivity: 'Friends’ activity',
-    friendsActivityHint: 'Who started or finished a book',
+    friendsActivityHint: 'Right away: who started or finished a book, new followers',
     recommendations: 'Recommendations',
     recommendationsHint: 'Once a week: a book your friends loved',
     pushOff: 'Off',

@@ -35,7 +35,7 @@ export function pushRoutes({ db, push, cronSecret }: AppConfig) {
     .get('/cron', async (c) => {
       const header = c.req.header('X-Cron-Secret') ?? ''
       if (!cronSecret || !timingSafeEqual(header, cronSecret)) throw new ApiError(401, 'unauthorized', 'Потрібен ключ планувальника')
-      return c.json(await runHourly(db, requirePush(), new Date()))
+      return c.json(await runHourly(db, requirePush()))
     })
 }
 

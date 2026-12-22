@@ -4,6 +4,8 @@ import { bookSummaryColumns, resolveBook, toBookSummary, toPrefixQuery, toShelfE
 import type { Db } from '../db/client.js'
 import { activities, books, userBooks } from '../db/schema.js'
 import { ApiError } from '../lib/errors.js'
+import { notifyFollowers } from '../push/notify.js'
+import type { PushConfig } from '../push/send.js'
 import type { ShelfEntryInput } from '../shared/schemas.js'
 import type { ActivityType, ShelfEntry, ShelfItem, ShelfStatus } from '../shared/types.js'
 
@@ -30,11 +32,11 @@ export async function upsertShelfEntry(
   userId: string,
   bookRef: string,
   input: ShelfEntryInput,
-  external: External = false,
+  { external = false, push = null }: { external?: External; push?: PushConfig | null } = {},
 ): Promise<ShelfEntry> {
   const book = await resolveBook(db, bookRef, external)
 
-  return db.transaction(async (tx) => {
+  const { entry, news } = await db.transaction(async (tx) => {
     const [existing] = await tx
       .select()
       .from(userBooks)
@@ -83,8 +85,13 @@ export async function upsertShelfEntry(
       await tx.insert(activities).values({ userId, bookId: book.id, type: 'rated', rating })
     }
 
-    return toShelfEntry(entry!)
+    // Friends hear about starting and finishing a book; "want to read" and ratings stay in the feed only
+    const news = statusChanged && status === 'reading' ? 'started' : statusChanged && status === 'read' ? 'finished' : null
+    return { entry: toShelfEntry(entry!), news } as const
   })
+  // After the commit, so followers never hear about a change that was rolled back
+  if (news) await notifyFollowers(db, push, userId, book.id, news)
+  return entry
 }
 
 export async function removeFromShelf(db: Db, userId: string, bookId: string) {

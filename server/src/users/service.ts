@@ -2,6 +2,8 @@ import { and, count, eq, ilike, or, sql } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
 import { follows, userBooks, users, type User } from '../db/schema.js'
 import { ApiError } from '../lib/errors.js'
+import { notifyFollow } from '../push/notify.js'
+import type { PushConfig } from '../push/send.js'
 import type { Profile, PublicUser, UserLite } from '../shared/types.js'
 
 export const userLiteColumns = { id: users.id, username: users.username, displayName: users.displayName, avatarUrl: users.avatarUrl }
@@ -94,12 +96,13 @@ export async function listRequests(db: Db, userId: string): Promise<UserLite[]> 
     .limit(200)
 }
 
-export async function answerRequest(db: Db, userId: string, follower: User, approve: boolean) {
+export async function answerRequest(db: Db, push: PushConfig | null, userId: string, follower: User, approve: boolean) {
   const match = and(eq(follows.followerId, follower.id), eq(follows.followeeId, userId), eq(follows.accepted, false))
   const changed = approve
     ? await db.update(follows).set({ accepted: true }).where(match).returning({ id: follows.followerId })
     : await db.delete(follows).where(match).returning({ id: follows.followerId })
   if (!changed.length) throw new ApiError(404, 'request_not_found', 'Запит уже оброблено')
+  if (approve) await notifyFollow(db, push, follower.id, userId, 'accepted')
 }
 
 /** Opening a closed profile approves everyone who was waiting: they asked, and it's public now anyway. */
@@ -118,10 +121,16 @@ export async function searchUsers(db: Db, text: string): Promise<UserLite[]> {
     .limit(20)
 }
 
-export async function follow(db: Db, followerId: string, followee: User) {
+export async function follow(db: Db, push: PushConfig | null, followerId: string, followee: User) {
   if (followerId === followee.id) throw new ApiError(400, 'cannot_follow_self', 'Підписатися на себе не вийде 🙂')
   // Following twice is not an error: the end state is the same. A private profile gets a request instead.
-  await db.insert(follows).values({ followerId, followeeId: followee.id, accepted: !followee.isPrivate }).onConflictDoNothing()
+  const [created] = await db
+    .insert(follows)
+    .values({ followerId, followeeId: followee.id, accepted: !followee.isPrivate })
+    .onConflictDoNothing()
+    .returning({ accepted: follows.accepted })
+  // Only a new follow notifies: tapping "follow" again must not ping anyone twice
+  if (created) await notifyFollow(db, push, followee.id, followerId, created.accepted ? 'follow' : 'request')
 }
 
 export async function unfollow(db: Db, followerId: string, followee: User) {

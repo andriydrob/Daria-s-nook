@@ -25,7 +25,7 @@ import {
   unfollow,
 } from './service.js'
 
-export function userRoutes({ db, storage }: AppConfig) {
+export function userRoutes({ db, storage, push }: AppConfig) {
   const loadMe = async (userId: string) => {
     const [user] = await db.select().from(users).where(eq(users.id, userId))
     if (!user) throw new ApiError(401, 'unauthorized', 'Потрібно увійти')
@@ -61,11 +61,11 @@ export function userRoutes({ db, storage }: AppConfig) {
       })
       .get('/me/requests', async (c) => c.json(await listRequests(db, authUserId(c))))
       .post('/me/requests/:username', async (c) => {
-        await answerRequest(db, authUserId(c), await findUserByUsername(db, c.req.param('username')), true)
+        await answerRequest(db, push, authUserId(c), await findUserByUsername(db, c.req.param('username')), true)
         return c.body(null, 204)
       })
       .delete('/me/requests/:username', async (c) => {
-        await answerRequest(db, authUserId(c), await findUserByUsername(db, c.req.param('username')), false)
+        await answerRequest(db, push, authUserId(c), await findUserByUsername(db, c.req.param('username')), false)
         return c.body(null, 204)
       })
       .patch('/me', async (c) => {
@@ -120,7 +120,7 @@ export function userRoutes({ db, storage }: AppConfig) {
         return c.json(await listFollows(db, user, c.req.param('direction') as 'followers' | 'following'))
       })
       .post('/users/:username/follow', async (c) => {
-        await follow(db, authUserId(c), await findUserByUsername(db, c.req.param('username')))
+        await follow(db, push, authUserId(c), await findUserByUsername(db, c.req.param('username')))
         return c.body(null, 204)
       })
       .delete('/users/:username/follow', async (c) => {

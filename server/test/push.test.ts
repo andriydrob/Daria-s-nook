@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { activities, users } from '../src/db/schema.js'
+import { users } from '../src/db/schema.js'
 import type { BookDetails } from '../src/shared/types.js'
 import { createTestApp, json, signUp } from './testApp.js'
 
@@ -36,7 +36,7 @@ describe('push notifications', () => {
     expect((await ctx.app.request('/api/push/subscription', json(subscription(1), auth))).status).toBe(204)
   })
 
-  it('reminds at the chosen hour, and sends friends a digest of the last hour', async () => {
+  it('reminds at the chosen hour', async () => {
     const daria = await signUp(ctx.app, 'daria')
     const max = await signUp(ctx.app, 'max')
     await ctx.app.request('/api/push/subscription', json(subscription(1), daria.auth))
@@ -45,24 +45,46 @@ describe('push notifications', () => {
     // Daria's reminder is due now (UTC hour), Max's is not
     const hour = new Date().getUTCHours()
     await ctx.app.request('/api/me/settings', { ...json({ reminderHour: hour, timeZone: 'UTC' }, daria.auth), method: 'PATCH' })
-    await ctx.app.request('/api/me/settings', { ...json({ reminderHour: (hour + 1) % 24, timeZone: 'UTC', language: 'en' }, max.auth), method: 'PATCH' })
+    await ctx.app.request('/api/me/settings', { ...json({ reminderHour: (hour + 1) % 24, timeZone: 'UTC' }, max.auth), method: 'PATCH' })
 
-    // Max follows Daria; Daria finished a book during the previous hour
+    expect(await (await cron()).json()).toEqual({ reminders: 1, recommendations: 0 })
+    expect(sent.map((s) => s.endpoint)).toEqual(['https://push.example/1'])
+    expect(sent[0]!.payload.title).toBe('Час почитати 📖')
+  })
+
+  it("tells friends at once about follows and finished books, in each reader's language", async () => {
+    const daria = await signUp(ctx.app, 'daria')
+    const max = await signUp(ctx.app, 'max')
+    await ctx.app.request('/api/push/subscription', json(subscription(1), daria.auth))
+    await ctx.app.request('/api/push/subscription', json(subscription(2), max.auth))
+    await ctx.app.request('/api/me/settings', { ...json({ language: 'en' }, max.auth), method: 'PATCH' })
+    const toDaria = () => sent.filter((s) => s.endpoint.endsWith('/1')).map((s) => s.payload)
+    const toMax = () => sent.filter((s) => s.endpoint.endsWith('/2')).map((s) => s.payload)
+
+    // A new follower, once: following again changes nothing
     await ctx.app.request('/api/users/daria/follow', json({}, max.auth))
-    const book = (await (await ctx.app.request('/api/books', json({ title: 'Intermezzo', authors: ['Михайло Коцюбинський'], description: null, firstPublishYear: 1908, coverUrl: null }, daria.auth))).json()) as BookDetails
-    await ctx.app.request(`/api/shelf/${book.id}`, { ...json({ status: 'read' }, daria.auth), method: 'PUT' })
-    const lastHour = new Date(Date.now() - 60 * 60 * 1000)
-    await ctx.db.update(activities).set({ createdAt: lastHour }).where(eq(activities.userId, daria.userId))
+    await ctx.app.request('/api/users/daria/follow', json({}, max.auth))
+    expect(toDaria()).toMatchObject([{ body: 'max тепер читає твої новини', url: '/u/max' }])
 
-    const res = await cron()
-    expect(await res.json()).toEqual({ reminders: 1, digests: 1, recommendations: 0 })
-    expect(sent.find((s) => s.endpoint.endsWith('/1'))?.payload.title).toBe('Час почитати 📖')
-    // Max reads in English
-    expect(sent.find((s) => s.endpoint.endsWith('/2'))?.payload).toMatchObject({ body: 'daria finished “Intermezzo”', url: `/books/${book.id}` })
+    // Daria finishes a book: Max hears right away; "want to read" stays quiet
+    const book = (await (await ctx.app.request('/api/books', json({ title: 'Intermezzo', authors: ['Михайло Коцюбинський'], description: null, firstPublishYear: 1908, coverUrl: null }, daria.auth))).json()) as BookDetails
+    await ctx.app.request(`/api/shelf/${book.id}`, { ...json({ status: 'want_to_read' }, daria.auth), method: 'PUT' })
+    expect(toMax()).toEqual([])
+    await ctx.app.request(`/api/shelf/${book.id}`, { ...json({ status: 'read' }, daria.auth), method: 'PUT' })
+    expect(toMax()).toMatchObject([{ body: 'daria finished “Intermezzo” 🎉', url: `/books/${book.id}` }])
+
+    // Private profile: a request, then "accepted" back to the one who asked
+    sent.length = 0
+    await ctx.app.request('/api/me/settings', { ...json({ isPrivate: true }, max.auth), method: 'PATCH' })
+    await ctx.app.request('/api/users/max/follow', json({}, daria.auth))
+    expect(toMax()).toMatchObject([{ body: 'daria wants to follow you', url: '/settings/requests' }])
+    await ctx.app.request('/api/me/requests/daria', json({}, max.auth))
+    expect(toDaria()).toMatchObject([{ body: 'max прийняв(-ла) твій запит', url: '/u/max' }])
 
     // Friends' notifications can be switched off
     sent.length = 0
     await ctx.db.update(users).set({ notifyFriends: false }).where(eq(users.id, max.userId))
-    expect(await (await cron()).json()).toMatchObject({ digests: 0 })
+    await ctx.app.request(`/api/shelf/${book.id}`, { ...json({ status: 'reading' }, daria.auth), method: 'PUT' })
+    expect(toMax()).toEqual([])
   })
 })

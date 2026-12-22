@@ -357,7 +357,7 @@ export const uk = {
     reminderHour: 'Коли нагадати',
     reminderHint: 'Лише якщо сьогодні ще не читала(-в)',
     friendsActivity: 'Активність друзів',
-    friendsActivityHint: 'Хто почав чи дочитав книжку',
+    friendsActivityHint: 'Одразу: хто почав чи дочитав книжку, нові підписники',
     recommendations: 'Рекомендації',
     recommendationsHint: 'Раз на тиждень: книжка, яку оцінили друзі',
     pushOff: 'Вимкнено',
