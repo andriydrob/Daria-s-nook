@@ -28,6 +28,11 @@
         // Palette and text size from Settings → Appearance, applied before the first paint too
         var palette = localStorage.getItem('nook-palette');
         if (palette) document.documentElement.dataset.palette = palette;
+        // Hues of the "custom" palette (Appearance sliders)
+        try {
+          var hues = JSON.parse(localStorage.getItem('nook-hues') || '{}');
+          for (var key in hues) document.documentElement.style.setProperty('--h-' + key, String(Number(hues[key])));
+        } catch (e) {}
         var text = localStorage.getItem('nook-text');
         if (text) document.documentElement.dataset.text = text;
       })();

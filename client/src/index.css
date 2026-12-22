@@ -75,6 +75,60 @@
   --c-accent: #e88aa6; --c-accent-soft: #4a2331;
 }
 
+/*
+ * "Your own" palette: the sliders set only hues (--h-*, inline on <html>). Lightness and chroma are fixed here
+ * in OKLCH, where lightness is perceptual, so any hue keeps the same contrast with the text.
+ */
+[data-palette='custom'] {
+  --c-accent: oklch(0.5 0.14 var(--h-accent, 40));
+  --c-accent-soft: oklch(0.92 0.04 var(--h-accent, 40));
+  --c-forest: oklch(0.45 0.08 var(--h-forest, 160));
+  --c-forest-soft: oklch(0.92 0.03 var(--h-forest, 160));
+  --c-bg: oklch(0.97 0.02 var(--h-bg, 80));
+  --c-surface: oklch(0.99 0.008 var(--h-bg, 80));
+  --c-surface-2: oklch(0.93 0.025 var(--h-bg, 80));
+  --c-line: oklch(0.88 0.03 var(--h-bg, 80));
+  --c-wood: oklch(0.55 0.08 var(--h-wood, 55));
+  --c-wood-dark: oklch(0.42 0.07 var(--h-wood, 55));
+}
+[data-theme='dark'][data-palette='custom'] {
+  --c-accent: oklch(0.75 0.12 var(--h-accent, 40));
+  --c-accent-soft: oklch(0.32 0.06 var(--h-accent, 40));
+  --c-forest: oklch(0.78 0.08 var(--h-forest, 160));
+  --c-forest-soft: oklch(0.3 0.04 var(--h-forest, 160));
+  --c-bg: oklch(0.2 0.015 var(--h-bg, 80));
+  --c-surface: oklch(0.24 0.016 var(--h-bg, 80));
+  --c-surface-2: oklch(0.29 0.02 var(--h-bg, 80));
+  --c-line: oklch(0.34 0.02 var(--h-bg, 80));
+  --c-wood: oklch(0.42 0.06 var(--h-wood, 55));
+  --c-wood-dark: oklch(0.32 0.05 var(--h-wood, 55));
+}
+
+/* Rainbow track for the hue sliders */
+.nook-hue {
+  appearance: none;
+  height: 2rem;
+  border-radius: 9999px;
+  background: linear-gradient(to right, oklch(0.65 0.15 0), oklch(0.65 0.15 60), oklch(0.65 0.15 120), oklch(0.65 0.15 180), oklch(0.65 0.15 240), oklch(0.65 0.15 300), oklch(0.65 0.15 360));
+}
+.nook-hue::-webkit-slider-thumb {
+  appearance: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  background: var(--thumb);
+  border: 3px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+.nook-hue::-moz-range-thumb {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  background: var(--thumb);
+  border: 3px solid #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+}
+
 /* Text size: everything is in rem, so scaling the root scales the whole app */
 [data-text='l'] { font-size: 112.5%; }
 [data-text='xl'] { font-size: 125%; }
@@ -144,4 +198,18 @@
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) {
     animation: none !important;
   }
+}
+
+/* The reading animal hops when tapped (Analytics tab) */
+@keyframes nook-hop {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  30% { transform: translateY(-14px) rotate(-8deg); }
+  60% { transform: translateY(0) rotate(6deg); }
+}
+.nook-hop {
+  display: inline-block;
+  animation: nook-hop 450ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nook-hop { animation: none; }
 }

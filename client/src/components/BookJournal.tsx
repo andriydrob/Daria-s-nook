@@ -5,7 +5,9 @@ import { endpoints, keys } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
 import { t } from '../i18n/uk'
 import { errorMessage } from '../lib/forms'
+import { locale } from '../i18n/lang'
 import { formatDate, localDay } from '../lib/format'
+import { animalFor, EPISODE_MINUTES, finishForecast, styleFor, timeOfDayFor, WORDS_PER_PAGE } from '../lib/readerProfile'
 import { uploadImage } from '../lib/images'
 import { MyReview } from '../pages/BookPage'
 import { Button } from './Button'
@@ -57,7 +59,7 @@ export function BookJournal({ book, reading }: Props) {
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-${tab}`}>
         {tab === 'diary' && <Diary sessions={reading.sessions} total={reading.totalPages} />}
         {tab === 'notes' && <Notes bookId={book.id} notes={notes.data} pending={notes.isPending} />}
-        {tab === 'analytics' && <Analytics reading={reading} />}
+        {tab === 'analytics' && <Analytics reading={reading} title={book.title} />}
         {tab === 'review' && <ReviewTab book={book} />}
       </div>
     </section>
@@ -207,21 +209,130 @@ function Notes({ bookId, notes, pending }: { bookId: string; notes: BookNote[] |
 }
 
 /** The story of a finished book. Before that there's too little data to say anything useful. */
-function Analytics({ reading }: { reading: BookReading }) {
+function Analytics({ reading, title }: { reading: BookReading; title: string }) {
   const { sessions } = reading
-  if (reading.status !== 'read' || sessions.length === 0) {
+  if (sessions.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 py-6 text-center">
-        <span aria-hidden="true" className="text-5xl">📖</span>
+        <span aria-hidden="true" className="text-5xl">🥚</span>
         <p className="font-serif text-lg font-semibold">{t.reading.analyticsEmptyTitle}</p>
         <p className="max-w-xs text-sm text-ink-muted">{t.reading.analyticsEmptyText}</p>
       </div>
     )
   }
+  const minutes = sessions.reduce((sum, s) => sum + s.minutes, 0)
+  const pages = sessions.reduce((sum, s) => sum + s.endPage - s.startPage, 0)
+  const timeOfDay = timeOfDayFor(sessions)
+  const style = styleFor(sessions)
+  const pagesLeft = reading.totalPages ? reading.totalPages - reading.currentPage : 0
+  const forecast = reading.status === 'reading' ? finishForecast(sessions, pagesLeft) : null
+  const episodes = Math.floor(minutes / EPISODE_MINUTES)
+  const badges = [timeOfDay && t.reading.profile.timeOfDay[timeOfDay], style && t.reading.profile.style[style]].filter((b) => !!b)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <AnimalCard pagesPerHour={reading.pagesPerHour} title={title} />
+
+      {badges.length > 0 && (
+        <ul className="grid grid-cols-2 gap-2">
+          {badges.map((b) => (
+            <li key={b.name} className="flex flex-col gap-0.5 rounded-2xl bg-surface-2 p-3">
+              <span className="text-2xl" aria-hidden="true">{b.emoji}</span>
+              <span className="font-semibold">{b.name}</span>
+              <span className="text-xs text-ink-muted">{b.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <section className="rounded-2xl bg-surface-2 p-3">
+        <h4 className="mb-1 text-sm font-semibold text-ink-muted">{t.reading.profile.inNumbers}</h4>
+        <ul className="flex flex-col gap-1 text-sm">
+          {pages > 0 && <li>{t.reading.profile.words(new Intl.NumberFormat(locale).format(pages * WORDS_PER_PAGE))}</li>}
+          {episodes > 0 && <li>{t.reading.profile.episodes(episodes)}</li>}
+          {forecast && <li>{t.reading.profile.forecast(formatDate(forecast.toISOString(), { day: 'numeric', month: 'long' }))}</li>}
+        </ul>
+      </section>
+
+      {reading.status === 'read' && <FinishedStats reading={reading} minutes={minutes} />}
+      <FactCard seed={sessions.length} />
+    </div>
+  )
+}
+
+/** The reading animal. A tap makes it hop and say another line, which is half the fun. */
+function AnimalCard({ pagesPerHour, title }: { pagesPerHour: number | null; title: string }) {
+  const [line, setLine] = useState(0)
+  const [hops, setHops] = useState(0)
+  if (!pagesPerHour) {
+    return (
+      <div className="flex items-center gap-3 rounded-2xl bg-accent-soft p-4">
+        <span aria-hidden="true" className="text-5xl">🥚</span>
+        <div>
+          <p className="font-semibold">{t.reading.profile.measuring}</p>
+          <p className="text-sm text-ink-muted">{t.reading.profile.measuringText}</p>
+        </div>
+      </div>
+    )
+  }
+  const animal = t.reading.profile.animals[animalFor(pagesPerHour)]
+  const share = () =>
+    void navigator.share?.({ text: t.reading.profile.shareText(animal.emoji, animal.name, title), url: window.location.origin }).catch(() => {})
+
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl bg-gradient-to-br from-accent-soft to-forest-soft p-4">
+      <p className="text-sm font-semibold text-ink-muted">{t.reading.profile.title}</p>
+      <div className="flex items-center gap-4">
+        <button
+          type="button"
+          aria-label={t.reading.profile.tapHint}
+          onClick={() => {
+            setLine((i) => (i + 1) % animal.lines.length)
+            setHops((n) => n + 1)
+          }}
+          className="flex size-20 shrink-0 items-center justify-center rounded-full bg-surface text-5xl shadow-soft active:scale-95"
+        >
+          {/* A new key restarts the hop animation on every tap */}
+          <span key={hops} aria-hidden="true" className={hops ? 'nook-hop' : ''}>{animal.emoji}</span>
+        </button>
+        <div className="min-w-0">
+          <p className="font-serif text-2xl font-semibold">{animal.name}</p>
+          <p className="text-sm font-semibold text-forest">{t.reading.profile.speed(pagesPerHour)}</p>
+        </div>
+      </div>
+      <p aria-live="polite" className="leading-snug">«{animal.lines[line]}»</p>
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs text-ink-muted">{t.reading.profile.tapHint}</span>
+        {'share' in navigator && (
+          <button type="button" onClick={share} className="min-h-11 rounded-full bg-surface px-4 text-sm font-semibold active:bg-surface-2">
+            {t.reading.profile.share}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function FactCard({ seed }: { seed: number }) {
+  const facts = t.reading.profile.facts
+  const [index, setIndex] = useState(seed % facts.length)
+  return (
+    <section className="flex flex-col gap-2 rounded-2xl border border-line p-3">
+      <h4 className="text-sm font-semibold text-ink-muted">💡 {t.reading.profile.factTitle}</h4>
+      <p aria-live="polite" className="leading-snug">{facts[index]}</p>
+      <button type="button" onClick={() => setIndex((i) => (i + 1) % facts.length)} className="min-h-11 self-start rounded-full bg-surface-2 px-4 text-sm font-semibold active:scale-95">
+        {t.reading.profile.nextFact}
+      </button>
+    </section>
+  )
+}
+
+/** The finished book's story: time, days and sittings it took. */
+function FinishedStats({ reading, minutes }: { reading: BookReading; minutes: number }) {
+  const { sessions } = reading
   // Sessions come newest first
   const first = sessions.at(-1)!
   const last = sessions[0]!
-  const minutes = sessions.reduce((sum, s) => sum + s.minutes, 0)
   const days = Math.max(1, Math.round((Date.parse(localDay(last.endedAt)) - Date.parse(localDay(first.startedAt))) / 86_400_000) + 1)
   const stats = [
     { value: t.reading.minutes(minutes), label: t.reading.totalTime },
@@ -230,7 +341,7 @@ function Analytics({ reading }: { reading: BookReading }) {
     { value: reading.pagesPerHour ? String(reading.pagesPerHour) : '—', label: t.reading.avgSpeed },
   ]
   return (
-    <div className="flex flex-col gap-3">
+    <>
       <dl className="grid grid-cols-2 gap-2">
         {stats.map((s) => (
           <div key={s.label} className="flex flex-col-reverse rounded-2xl bg-surface-2 p-3">
@@ -242,7 +353,7 @@ function Analytics({ reading }: { reading: BookReading }) {
       <p className="text-sm text-ink-muted">
         {t.reading.startedOn(formatDate(first.startedAt, { day: 'numeric', month: 'long' }))} · {t.reading.finishedOn(formatDate(last.endedAt, { day: 'numeric', month: 'long' }))}
       </p>
-    </div>
+    </>
   )
 }
 

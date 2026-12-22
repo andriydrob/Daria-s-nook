@@ -12,7 +12,8 @@ function apply(pref: ThemePreference) {
   // iOS Safari ignores a changed content attribute until reload, so swap in a fresh <meta> to force a repaint.
   const meta = document.createElement('meta')
   meta.name = 'theme-color'
-  meta.content = dark ? '#1c1714' : '#fbf5ec'
+  // Read from CSS, so a custom palette's tinted background is matched too
+  meta.content = getComputedStyle(document.documentElement).getPropertyValue('--c-bg').trim() || (dark ? '#1c1714' : '#fbf5ec')
   document.querySelector('meta[name=theme-color]')?.remove()
   document.head.append(meta)
   // Safari re-samples the status bar color only on scroll/navigation: nudge the page 1px and back
