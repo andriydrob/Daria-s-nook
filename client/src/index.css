@@ -218,3 +218,7 @@
 @media (prefers-reduced-motion: reduce) {
   .nook-hop { animation: none; }
 }
+
+/* No visible scrollbars anywhere, like a native app: scrolling by touch, wheel and keyboard still works */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; }
