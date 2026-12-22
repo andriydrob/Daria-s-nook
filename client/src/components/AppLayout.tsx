@@ -12,15 +12,18 @@ export function AppLayout() {
 
   return (
     <>
-      {!online && (
-        <p role="status" className="sticky top-0 z-30 bg-forest px-4 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1 text-center text-sm font-semibold text-bg">
-          {t.common.offline}
-        </p>
-      )}
-      {/* Bottom padding keeps content above the tab bar; on md+ the bar moves to the left side */}
-      <main className="mx-auto min-h-dvh max-w-2xl pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8 md:pl-24 lg:max-w-3xl">
-        <Outlet />
-      </main>
+      {/* The app scrolls in its own container, not the page: iOS won't hide the page's scroll indicator (see .nook-scroller) */}
+      <div id="scroller" className="nook-scroller">
+        {!online && (
+          <p role="status" className="sticky top-0 z-30 bg-forest px-4 pt-[calc(env(safe-area-inset-top)+0.25rem)] pb-1 text-center text-sm font-semibold text-bg">
+            {t.common.offline}
+          </p>
+        )}
+        {/* Bottom padding keeps content above the tab bar; on md+ the bar moves to the left side */}
+        <main className="mx-auto min-h-dvh max-w-2xl pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-8 md:pl-24 lg:max-w-3xl">
+          <Outlet />
+        </main>
+      </div>
       {signedIn ? (
         <BottomNav />
       ) : (

@@ -222,3 +222,15 @@
 /* No visible scrollbars anywhere, like a native app: scrolling by touch, wheel and keyboard still works */
 * { scrollbar-width: none; }
 *::-webkit-scrollbar { display: none; }
+
+/* iOS draws the scroll indicator itself and ignores the rules above for the page. So the app scrolls in this
+   container instead, which reaches 12px past the right edge: the indicator is drawn there, off screen.
+   The padding brings the content back inside. */
+html:has(#scroller) { overflow: hidden; }
+.nook-scroller {
+  position: fixed;
+  inset: 0 -12px 0 0;
+  padding-right: 12px;
+  overflow-y: auto;
+  overscroll-behavior-y: none;
+}

@@ -17,9 +17,10 @@ function apply(pref: ThemePreference) {
   document.querySelector('meta[name=theme-color]')?.remove()
   document.head.append(meta)
   // Safari re-samples the status bar color only on scroll/navigation: nudge the page 1px and back
+  const scroller = document.getElementById('scroller') ?? window
   requestAnimationFrame(() => {
-    window.scrollBy(0, 1)
-    requestAnimationFrame(() => window.scrollBy(0, -1))
+    scroller.scrollBy(0, 1)
+    requestAnimationFrame(() => scroller.scrollBy(0, -1))
   })
 }
 

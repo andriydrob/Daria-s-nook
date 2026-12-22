@@ -15,7 +15,8 @@ export function PullToRefresh({ onRefresh, children }: { onRefresh: () => Promis
   const startY = useRef<number | null>(null)
 
   const onTouchStart = (e: React.TouchEvent) => {
-    startY.current = window.scrollY <= 0 && !refreshing ? (e.touches[0]?.clientY ?? null) : null
+    const scrolled = e.currentTarget.closest('#scroller')?.scrollTop ?? window.scrollY
+    startY.current = scrolled <= 0 && !refreshing ? (e.touches[0]?.clientY ?? null) : null
     setDragging(startY.current !== null)
   }
   const onTouchMove = (e: React.TouchEvent) => {
