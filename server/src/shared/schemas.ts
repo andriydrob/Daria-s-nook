@@ -68,6 +68,8 @@ export const changePasswordSchema = z.object({
 export const pushSubscriptionSchema = z.object({
   endpoint: z.url().max(1000).refine((u) => u.startsWith('https://'), { error: 'Потрібен https' }),
   keys: z.object({ p256dh: z.string().min(1).max(200), auth: z.string().min(1).max(100) }),
+  /** The endpoint this app had before: a device that got a new one must not keep getting messages twice */
+  replaces: z.url().max(1000).optional(),
 })
 
 export const deleteAccountSchema = z.object({ password: z.string().min(1, { error: 'Введи пароль' }) })

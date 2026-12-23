@@ -18,12 +18,16 @@ export function pushRoutes({ db, push, cronSecret }: AppConfig) {
     .post('/subscription', async (c) => {
       requirePush()
       const userId = authUserId(c)
-      const { endpoint, keys } = await parseBody(c, pushSubscriptionSchema)
+      const { endpoint, keys, replaces } = await parseBody(c, pushSubscriptionSchema)
       // The same device re-subscribing (or a new account on it) takes the endpoint over
       await db
         .insert(pushSubscriptions)
         .values({ userId, endpoint, p256dh: keys.p256dh, auth: keys.auth })
         .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId, p256dh: keys.p256dh, auth: keys.auth } })
+      // Only the caller's own old endpoint: nobody can switch off someone else's device
+      if (replaces && replaces !== endpoint) {
+        await db.delete(pushSubscriptions).where(and(eq(pushSubscriptions.endpoint, replaces), eq(pushSubscriptions.userId, userId)))
+      }
       return c.body(null, 204)
     })
     .delete('/subscription', async (c) => {

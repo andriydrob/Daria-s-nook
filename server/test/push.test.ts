@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { users } from '../src/db/schema.js'
+import { pushSubscriptions, users } from '../src/db/schema.js'
 import type { BookDetails } from '../src/shared/types.js'
 import { createTestApp, json, signUp } from './testApp.js'
 
@@ -34,6 +34,18 @@ describe('push notifications', () => {
     expect((await ctx.app.request('/api/push/subscription', json(subscription(1)))).status).toBe(401)
     expect((await ctx.app.request('/api/push/subscription', json({ ...subscription(1), endpoint: 'http://insecure' }, auth))).status).toBe(400)
     expect((await ctx.app.request('/api/push/subscription', json(subscription(1), auth))).status).toBe(204)
+  })
+
+  it('keeps one endpoint per app: a new one replaces the old, but never someone else\'s', async () => {
+    const daria = await signUp(ctx.app, 'daria')
+    const max = await signUp(ctx.app, 'max')
+    await ctx.app.request('/api/push/subscription', json(subscription(1), daria.auth))
+    await ctx.app.request('/api/push/subscription', json(subscription(9), max.auth))
+    // iOS gave Daria's app a new endpoint; a forged "replaces" can't remove Max's
+    await ctx.app.request('/api/push/subscription', json({ ...subscription(2), replaces: subscription(1).endpoint }, daria.auth))
+    await ctx.app.request('/api/push/subscription', json({ ...subscription(3), replaces: subscription(9).endpoint }, daria.auth))
+    const rows = await ctx.db.select({ endpoint: pushSubscriptions.endpoint }).from(pushSubscriptions)
+    expect(rows.map((r) => r.endpoint).sort()).toEqual(['https://push.example/2', 'https://push.example/3', 'https://push.example/9'])
   })
 
   it('reminds at the chosen hour', async () => {

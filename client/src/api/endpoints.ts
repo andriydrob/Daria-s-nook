@@ -59,7 +59,7 @@ export const endpoints = {
     api<void>(`/me/requests/${encodeURIComponent(username)}`, { method: approve ? 'POST' : 'DELETE' }),
 
   pushKey: () => api<{ publicKey: string }>('/push/key'),
-  subscribePush: (subscription: PushSubscriptionJSON) => api<void>('/push/subscription', { method: 'POST', body: subscription }),
+  subscribePush: (subscription: PushSubscriptionJSON & { replaces?: string }) => api<void>('/push/subscription', { method: 'POST', body: subscription }),
   unsubscribePush: (endpoint: string) => api<void>('/push/subscription', { method: 'DELETE', body: { endpoint } }),
 
   searchUsers: (q: string, signal?: AbortSignal) => api<UserLite[]>(`/users${qs({ q })}`, { signal }),

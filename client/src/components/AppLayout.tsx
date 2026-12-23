@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import { Link, Outlet } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { t } from '../i18n/uk'
 import { useOnline } from '../lib/offline'
+import { syncPush } from '../lib/push'
 import { BottomNav } from './BottomNav'
 import { buttonClass } from './buttonStyles'
 
@@ -9,6 +11,9 @@ export function AppLayout() {
   const { status } = useAuth()
   const online = useOnline()
   const signedIn = status === 'signedIn'
+  useEffect(() => {
+    if (signedIn) void syncPush().catch(() => {}) // best effort: the next start tries again
+  }, [signedIn])
 
   return (
     <>
