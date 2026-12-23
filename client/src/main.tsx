@@ -21,6 +21,9 @@ import { FeedPage } from './pages/FeedPage'
 import { FollowListPage } from './pages/FollowListPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { ChatPage } from './pages/ChatPage'
+import { MessagesPage } from './pages/MessagesPage'
+import { PostPage } from './pages/PostPage'
 import { ReadingPage } from './pages/ReadingPage'
 import { RegisterPage } from './pages/RegisterPage'
 import { SearchPage } from './pages/SearchPage'
@@ -58,6 +61,9 @@ const router = createBrowserRouter([
           { path: 'shelves', element: <ShelvesPage /> },
           { path: 'stats', element: <StatsPage /> },
           { path: 'books/:id/read', element: <ReadingPage /> },
+          { path: 'posts/:id', element: <PostPage /> },
+          { path: 'messages', element: <MessagesPage /> },
+          { path: 'messages/:username', element: <ChatPage /> },
           { path: 'profile', element: <ProfilePage /> },
           { path: 'profile/edit', element: <EditProfilePage /> },
           { path: 'settings', element: <SettingsPage /> },

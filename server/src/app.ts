@@ -7,6 +7,8 @@ import { bookRoutes } from './books/routes.js'
 import type { Db } from './db/client.js'
 import { feedRoutes } from './feed/routes.js'
 import { ApiError, errorResponse } from './lib/errors.js'
+import { messageRoutes } from './messages/routes.js'
+import { postRoutes } from './posts/routes.js'
 import { reviewRoutes } from './reviews/routes.js'
 import { pushRoutes } from './push/routes.js'
 import type { PushConfig } from './push/send.js'
@@ -49,6 +51,8 @@ export function createApp(config: AppConfig) {
     .route('/reading', readingRoutes(config))
     .route('/', userRoutes(config)) // /me, /users/:username/...
     .route('/feed', feedRoutes(config))
+    .route('/posts', postRoutes(config))
+    .route('/messages', messageRoutes(config))
     .route('/uploads', uploadRoutes(config))
     .route('/push', pushRoutes(config))
     .notFound(() => { throw new ApiError(404, 'not_found', 'Не знайдено') })

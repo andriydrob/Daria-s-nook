@@ -81,6 +81,12 @@ export async function assertCanSeeProfile(db: Db, user: User, viewerId: string |
 export const acceptedFolloweesOf = (userId: string) =>
   and(eq(follows.followerId, userId), eq(follows.accepted, true))
 
+/** For queries joined with `users`: a closed profile's content is seen only by its owner and approved followers. */
+export const visibleTo = (viewerId: string | undefined) =>
+  viewerId
+    ? sql`(not ${users.isPrivate} or ${users.id} = ${viewerId} or exists(select 1 from ${follows} where ${follows.followerId} = ${viewerId} and ${follows.followeeId} = ${users.id} and ${follows.accepted}))`
+    : sql`not ${users.isPrivate}`
+
 export async function countPendingRequests(db: Db, userId: string) {
   const [row] = await db.select({ n: count() }).from(follows).where(and(eq(follows.followeeId, userId), eq(follows.accepted, false)))
   return row?.n ?? 0

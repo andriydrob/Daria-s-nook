@@ -9,9 +9,13 @@ import type {
   MonthStats,
   ReadingNow,
   BookSummary,
+  Conversation,
   FeedItem,
   Me,
+  MessageThread,
   Page,
+  Post,
+  PostThread,
   Profile,
   Review,
   ShelfEntry,
@@ -85,7 +89,20 @@ export const endpoints = {
   monthStats: (month: string) => api<MonthStats>(`/reading/month${qs({ month, tz: Intl.DateTimeFormat().resolvedOptions().timeZone })}`),
   readingNow: () => api<ReadingNow[]>('/reading/now'),
 
-  feed: (cursor?: string) => api<Page<FeedItem>>(`/feed${qs({ cursor })}`),
+  feed: (cursor?: string) => api<Page<FeedItem | Post>>(`/feed${qs({ tab: 'friends', cursor })}`),
+  forYou: (cursor?: string) => api<Page<Post>>(`/feed/for-you${qs({ cursor })}`),
+  post: (id: string) => api<PostThread>(`/posts/${encodeURIComponent(id)}`),
+  createPost: (body: string, bookId?: string) => api<Post>('/posts', { method: 'POST', body: { body, bookId } }),
+  replyToPost: (id: string, body: string) => api<Post>(`/posts/${id}/replies`, { method: 'POST', body: { body } }),
+  deletePost: (id: string) => api<void>(`/posts/${id}`, { method: 'DELETE' }),
+  setPostLike: (id: string, liked: boolean) => api<void>(`/posts/${id}/like`, { method: liked ? 'POST' : 'DELETE' }),
+
+  conversations: () => api<Conversation[]>('/messages'),
+  messages: (username: string) => api<MessageThread>(`/messages/${encodeURIComponent(username)}`),
+  sendMessage: (username: string, body: string) => api<MessageThread>(`/messages/${encodeURIComponent(username)}`, { method: 'POST', body: { body } }),
+  answerChatRequest: (username: string, accept: boolean) =>
+    api<void>(`/messages/${encodeURIComponent(username)}/request`, { method: accept ? 'POST' : 'DELETE' }),
+
   signUpload: (bucket: 'avatars' | 'covers' | 'notes', contentType: string) =>
     api<UploadTarget>('/uploads/sign', { method: 'POST', body: { bucket, contentType } }),
 }
@@ -98,7 +115,13 @@ export const keys = {
   profile: (username: string) => ['profile', username] as const,
   userShelf: (username: string) => ['userShelf', username] as const,
   follows: (username: string, direction: string) => ['follows', username, direction] as const,
-  feed: ['feed'] as const,
+  // Everything under 'posts' shows post cards; a like updates them all (see lib/posts.ts)
+  posts: ['posts'] as const,
+  feed: ['posts', 'friends'] as const,
+  forYou: ['posts', 'forYou'] as const,
+  post: (id: string) => ['posts', 'thread', id] as const,
+  conversations: ['messages'] as const,
+  messages: (username: string) => ['messages', username] as const,
   // Everything under 'reading' is refreshed together after a timer starts or stops
   reading: ['reading'] as const,
   activeSession: ['reading', 'active'] as const,

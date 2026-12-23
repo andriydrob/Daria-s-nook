@@ -114,6 +114,11 @@ export const reviewSchema = z.object({
   spoiler: z.boolean().default(false),
 })
 
+const postBody = z.string().trim().min(1, { error: 'Напиши хоч кілька слів' }).max(1000, { error: 'До 1000 символів' })
+export const postSchema = z.object({ body: postBody, bookId: z.string().min(1).max(64).nullish() })
+export const replySchema = z.object({ body: postBody })
+export const messageSchema = z.object({ body: z.string().trim().min(1, { error: 'Напиши хоч кілька слів' }).max(2000, { error: 'До 2000 символів' }) })
+
 export const noteSchema = z
   .object({
     body: z.string().trim().max(2000, { error: 'Нотатка до 2000 символів' }).nullish().transform((v) => v || null),

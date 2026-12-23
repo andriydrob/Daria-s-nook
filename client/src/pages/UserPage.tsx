@@ -5,6 +5,7 @@ import { endpoints, keys } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
 import { Button } from '../components/Button'
 import { buttonClass } from '../components/buttonStyles'
+import { MailIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n/uk'
 import { ProfileView } from './ProfileView'
@@ -52,7 +53,10 @@ export function UserPage() {
           isMe ? (
             <Link to="/profile/edit" className={buttonClass('secondary')}>{t.profile.edit}</Link>
           ) : status === 'signedIn' ? (
-            <FollowButton username={username} isFollowing={isFollowing} requested={requested} />
+            <div className="flex w-full max-w-xs flex-col gap-2">
+              <FollowButton username={username} isFollowing={isFollowing} requested={requested} />
+              <Link to={`/messages/${username}`} viewTransition className={buttonClass('secondary')}><MailIcon /> {t.chat.write}</Link>
+            </div>
           ) : (
             <Link to="/login" state={{ from: `/u/${username}` }} className={buttonClass()}>{t.profile.follow}</Link>
           )

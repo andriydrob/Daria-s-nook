@@ -133,6 +133,26 @@ export type FeedItem = {
   review: { id: string; body: string } | null
 }
 
+/** A post in the feed or a reply under it. */
+export type Post = {
+  type: 'post' // tells it apart from book news in the friends feed
+  id: string
+  body: string
+  createdAt: string
+  user: UserLite
+  book: BookSummary | null
+  likesCount: number
+  likedByMe: boolean
+  repliesCount: number
+}
+export type PostThread = { post: Post; replies: Post[] }
+
+/** incoming/outgoing = a request waiting for an answer; none = nobody wrote yet */
+export type ChatStatus = 'none' | 'incoming' | 'outgoing' | 'accepted'
+export type Conversation = { user: UserLite; status: ChatStatus; lastMessage: { body: string; mine: boolean; createdAt: string }; unread: boolean }
+export type ChatMessage = { id: string; body: string; mine: boolean; createdAt: string }
+export type MessageThread = { user: UserLite; status: ChatStatus; messages: ChatMessage[] }
+
 /** The running timer. Elapsed time is computed from startedAt, so it survives reloads and closed tabs. */
 export type ActiveSession = {
   id: string

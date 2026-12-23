@@ -15,6 +15,7 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from 'drizzle-orm/pg-core'
 import type { Appearance } from '../shared/types.js'
 
@@ -239,6 +240,69 @@ export const readingSessions = pgTable(
     index('reading_sessions_user_time_idx').on(t.userId, t.startedAt),
     check('reading_sessions_pages', sql`${t.startPage} >= 0 and (${t.endPage} is null or ${t.endPage} >= ${t.startPage})`),
   ],
+).enableRLS()
+
+/** What readers write in the feed. A post with parent_id is a reply in that post's discussion. */
+export const posts = pgTable(
+  'posts',
+  {
+    id: id(),
+    userId: userRef(),
+    parentId: uuid('parent_id').references((): AnyPgColumn => posts.id, { onDelete: 'cascade' }),
+    bookId: uuid('book_id').references(() => books.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('posts_user_time_idx').on(t.userId, t.createdAt.desc(), t.id), // friends feed
+    index('posts_parent_time_idx').on(t.parentId, t.createdAt), // replies
+  ],
+).enableRLS()
+
+export const postLikes = pgTable(
+  'post_likes',
+  {
+    postId: uuid('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+    userId: userRef(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.userId] })],
+).enableRLS()
+
+export const chatStatus = pgEnum('chat_status', ['pending', 'accepted', 'declined'])
+
+/** A private chat of two readers. It starts as a request: the requester's first message. */
+export const conversations = pgTable(
+  'conversations',
+  {
+    id: id(),
+    requesterId: userRef('requester_id'),
+    recipientId: userRef('recipient_id'),
+    status: chatStatus('status').notNull().default('pending'),
+    requesterReadAt: timestamp('requester_read_at', { withTimezone: true }),
+    recipientReadAt: timestamp('recipient_read_at', { withTimezone: true }),
+    lastMessageAt: timestamp('last_message_at', { withTimezone: true }).notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // One chat per pair, whoever wrote first
+    uniqueIndex('conversations_pair_unique').on(sql`least(${t.requesterId}, ${t.recipientId})`, sql`greatest(${t.requesterId}, ${t.recipientId})`),
+    index('conversations_requester_idx').on(t.requesterId),
+    index('conversations_recipient_idx').on(t.recipientId),
+    check('conversations_not_self', sql`${t.requesterId} <> ${t.recipientId}`),
+  ],
+).enableRLS()
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: id(),
+    conversationId: uuid('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
+    senderId: userRef('sender_id'),
+    body: text('body').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('messages_conversation_time_idx').on(t.conversationId, t.createdAt.desc())],
 ).enableRLS()
 
 export type User = typeof users.$inferSelect

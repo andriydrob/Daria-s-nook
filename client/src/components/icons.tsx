@@ -40,6 +40,9 @@ export const StarIcon = ({ filled, ...p }: SVGProps<SVGSVGElement> & { filled?: 
 export const HeartIcon = ({ filled, ...p }: SVGProps<SVGSVGElement> & { filled?: boolean }) => (
   <Icon fill={filled ? 'currentColor' : 'none'} {...p}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></Icon>
 )
+export const SendIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><path d="M12 19V5M6 11l6-6 6 6" /></Icon>
+)
 export const PlusIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="M12 5v14M5 12h14" /></Icon>
 )

@@ -4,11 +4,11 @@ import type { AppConfig, AppEnv } from '../app.js'
 import { authUserId } from '../auth/middleware.js'
 import { resolveBook } from '../books/service.js'
 import type { Db } from '../db/client.js'
-import { activities, follows, reviewLikes, reviews, userBooks, users } from '../db/schema.js'
+import { activities, reviewLikes, reviews, userBooks, users } from '../db/schema.js'
 import { ApiError, parseBody } from '../lib/errors.js'
 import { reviewSchema } from '../shared/schemas.js'
 import type { Review } from '../shared/types.js'
-import { userLiteColumns } from '../users/service.js'
+import { userLiteColumns, visibleTo } from '../users/service.js'
 
 // shortcut: newest/most liked 100 per book, no pagination yet
 async function listReviews(db: Db, bookId: string, viewerId: string | undefined, onlyId?: string): Promise<Review[]> {
@@ -27,10 +27,7 @@ async function listReviews(db: Db, bookId: string, viewerId: string | undefined,
       and(
         eq(reviews.bookId, bookId),
         onlyId ? eq(reviews.id, onlyId) : undefined,
-        // Closed profiles: their reviews are seen only by themselves and approved followers
-        viewerId
-          ? sql`(not ${users.isPrivate} or ${users.id} = ${viewerId} or exists(select 1 from ${follows} where ${follows.followerId} = ${viewerId} and ${follows.followeeId} = ${users.id} and ${follows.accepted}))`
-          : sql`not ${users.isPrivate}`,
+        visibleTo(viewerId),
       ),
     )
     .orderBy(desc(likesCount), desc(reviews.createdAt))
