@@ -5,7 +5,7 @@ import { authUserId } from '../auth/middleware.js'
 import { verifyPassword } from '../auth/passwords.js'
 import { clearRefreshCookie } from '../auth/routes.js'
 import { toMe } from '../auth/service.js'
-import { bookNotes, users } from '../db/schema.js'
+import { bookNotes, posts, users } from '../db/schema.js'
 import { ApiError, parseBody } from '../lib/errors.js'
 import { checkTimeZone } from '../reading/service.js'
 import { changeEmailSchema, deleteAccountSchema, settingsSchema, updateProfileSchema } from '../shared/schemas.js'
@@ -91,9 +91,10 @@ export function userRoutes({ db, storage, push }: AppConfig) {
           .select({ url: bookNotes.imageUrl })
           .from(bookNotes)
           .where(and(eq(bookNotes.userId, me.id), isNotNull(bookNotes.imageUrl)))
+        const postPhotos = await db.select({ url: posts.imageUrl }).from(posts).where(and(eq(posts.userId, me.id), isNotNull(posts.imageUrl)))
         await db.delete(users).where(eq(users.id, me.id))
         await deleteUpload(storage, 'avatars', me.id, me.avatarUrl)
-        await Promise.all(notePhotos.map((n) => deleteUpload(storage, 'notes', me.id, n.url)))
+        await Promise.all([...notePhotos, ...postPhotos].map((n) => deleteUpload(storage, 'notes', me.id, n.url)))
         clearRefreshCookie(c)
         return c.body(null, 204)
       })

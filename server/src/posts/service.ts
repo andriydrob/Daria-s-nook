@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, isNull, sql, type SQL } from 'drizzle-orm'
 import { bookSummaryColumns, toBookSummary } from '../books/service.js'
 import type { Db } from '../db/client.js'
-import { books, posts, postLikes, userBooks, users } from '../db/schema.js'
+import { books, posts, postLikes, postSaves, userBooks, users } from '../db/schema.js'
 import { ApiError } from '../lib/errors.js'
 import type { Post } from '../shared/types.js'
 import { userLiteColumns, visibleTo } from '../users/service.js'
@@ -20,6 +20,7 @@ export async function selectPosts(db: Db, viewerId: string, where: SQL | undefin
       likesCount,
       repliesCount,
       likedByMe: sql<boolean>`exists(select 1 from ${postLikes} l where l.post_id = ${posts.id} and l.user_id = ${viewerId})`,
+      savedByMe: sql<boolean>`exists(select 1 from ${postSaves} s where s.post_id = ${posts.id} and s.user_id = ${viewerId})`,
     })
     .from(posts)
     .innerJoin(users, eq(users.id, posts.userId))
@@ -37,6 +38,8 @@ export async function selectPosts(db: Db, viewerId: string, where: SQL | undefin
       createdAt: r.post.createdAt.toISOString(),
       user: r.user,
       book: r.book?.id ? toBookSummary(r.book) : null,
+      imageUrl: r.post.imageUrl,
+      savedByMe: r.savedByMe,
       likesCount: r.likesCount,
       likedByMe: r.likedByMe,
       repliesCount: r.repliesCount,
@@ -54,6 +57,13 @@ export async function recommendedPosts(db: Db, viewerId: string, limit: number, 
   const score = sql`(1 + ${likesCount} + 2 * ${repliesCount} + case when ${onMyShelf} then 5 else 0 end)
     / power(extract(epoch from now() - ${posts.createdAt}) / 3600 + 2, 1.5)`
   const rows = await selectPosts(db, viewerId, and(isNull(posts.parentId), visibleTo(viewerId)), [desc(score), desc(posts.id)], limit, offset)
+  return rows.map((r) => r.post)
+}
+
+/** The viewer's bookmarks, last saved first. A post they may no longer see is left out. */
+export async function savedPosts(db: Db, viewerId: string, limit: number, offset: number): Promise<Post[]> {
+  const savedAt = sql`(select s.created_at from ${postSaves} s where s.post_id = ${posts.id} and s.user_id = ${viewerId})`
+  const rows = await selectPosts(db, viewerId, and(sql`${savedAt} is not null`, visibleTo(viewerId)), [desc(savedAt), desc(posts.id)], limit, offset)
   return rows.map((r) => r.post)
 }
 

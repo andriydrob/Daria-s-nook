@@ -1,4 +1,4 @@
-import type { BookInput, ShelfEntryInput, UpdateProfileInput } from '@shared/schemas'
+import type { BookInput, MessageInput, PostInput, ShelfEntryInput, UpdateProfileInput } from '@shared/schemas'
 import type {
   ActiveSession,
   AuthResponse,
@@ -92,14 +92,17 @@ export const endpoints = {
   feed: (cursor?: string) => api<Page<FeedItem | Post>>(`/feed${qs({ tab: 'friends', cursor })}`),
   forYou: (cursor?: string) => api<Page<Post>>(`/feed/for-you${qs({ cursor })}`),
   post: (id: string) => api<PostThread>(`/posts/${encodeURIComponent(id)}`),
-  createPost: (body: string, bookId?: string) => api<Post>('/posts', { method: 'POST', body: { body, bookId } }),
+  savedPosts: (cursor?: string) => api<Page<Post>>(`/feed/saved${qs({ cursor })}`),
+  createPost: (post: PostInput) => api<Post>('/posts', { method: 'POST', body: post }),
   replyToPost: (id: string, body: string) => api<Post>(`/posts/${id}/replies`, { method: 'POST', body: { body } }),
   deletePost: (id: string) => api<void>(`/posts/${id}`, { method: 'DELETE' }),
   setPostLike: (id: string, liked: boolean) => api<void>(`/posts/${id}/like`, { method: liked ? 'POST' : 'DELETE' }),
 
+  setPostSaved: (id: string, saved: boolean) => api<void>(`/posts/${id}/save`, { method: saved ? 'POST' : 'DELETE' }),
+
   conversations: () => api<Conversation[]>('/messages'),
   messages: (username: string) => api<MessageThread>(`/messages/${encodeURIComponent(username)}`),
-  sendMessage: (username: string, message: { id: string; body: string }) => api<MessageThread>(`/messages/${encodeURIComponent(username)}`, { method: 'POST', body: message }),
+  sendMessage: (username: string, message: MessageInput) => api<MessageThread>(`/messages/${encodeURIComponent(username)}`, { method: 'POST', body: message }),
   answerChatRequest: (username: string, accept: boolean) =>
     api<void>(`/messages/${encodeURIComponent(username)}/request`, { method: accept ? 'POST' : 'DELETE' }),
 
@@ -119,6 +122,7 @@ export const keys = {
   posts: ['posts'] as const,
   feed: ['posts', 'friends'] as const,
   forYou: ['posts', 'forYou'] as const,
+  savedPosts: ['posts', 'saved'] as const,
   post: (id: string) => ['posts', 'thread', id] as const,
   conversations: ['messages'] as const,
   messages: (username: string) => ['messages', username] as const,

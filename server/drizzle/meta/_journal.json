@@ -71,6 +71,13 @@
       "when": 1798036549143,
       "tag": "0009_posts_messages",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798043275095,
+      "tag": "0010_post_photos_saves",
+      "breakpoints": true
     }
   ]
 }

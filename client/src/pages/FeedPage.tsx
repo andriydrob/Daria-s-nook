@@ -1,5 +1,5 @@
 import type { FeedItem, Page, Post } from '@shared/types'
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { endpoints, keys } from '../api/endpoints'
@@ -86,11 +86,28 @@ export function FeedPage() {
   )
 }
 
-function FeedList({ tab, composer }: { tab: Tab; composer: ReactNode }) {
+/** Bookmarked posts, opened from the profile. */
+export function SavedPostsPage() {
+  return (
+    <>
+      <PageHeader title={t.posts.savedTitle} back />
+      <FeedList tab="saved" />
+    </>
+  )
+}
+
+const lists = {
+  friends: { key: keys.feed, load: endpoints.feed, title: t.feed.emptyTitle, text: t.feed.emptyText },
+  forYou: { key: keys.forYou, load: endpoints.forYou, title: t.feed.emptyTitle, text: t.feed.forYouEmpty },
+  saved: { key: keys.savedPosts, load: endpoints.savedPosts, title: t.posts.savedEmpty, text: t.posts.savedEmptyText },
+}
+
+function FeedList({ tab, composer }: { tab: keyof typeof lists; composer?: ReactNode }) {
+  const list = lists[tab]
   const queryClient = useQueryClient()
   const feed = useInfiniteQuery({
-    queryKey: tab === 'friends' ? keys.feed : keys.forYou,
-    queryFn: ({ pageParam }): Promise<Page<FeedItem | Post>> => (tab === 'friends' ? endpoints.feed(pageParam) : endpoints.forYou(pageParam)),
+    queryKey: list.key as QueryKey,
+    queryFn: ({ pageParam }): Promise<Page<FeedItem | Post>> => list.load(pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
   })
@@ -111,8 +128,7 @@ function FeedList({ tab, composer }: { tab: Tab; composer: ReactNode }) {
 
   return (
       <PullToRefresh onRefresh={() => Promise.all([feed.refetch(), queryClient.invalidateQueries({ queryKey: keys.reading })])}>
-        <InstallPrompt />
-        <div className="flex flex-col">{composer}</div>
+        {composer && <><InstallPrompt /><div className="flex flex-col">{composer}</div></>}
         {tab === 'friends' && <ReadingNowSection />}
         {feed.isPending ? (
           <div className="flex flex-col gap-4 px-4" aria-busy="true">
@@ -122,8 +138,8 @@ function FeedList({ tab, composer }: { tab: Tab; composer: ReactNode }) {
           <ErrorState error={feed.error} onRetry={() => feed.refetch()} />
         ) : items.length === 0 ? (
           <EmptyState
-            title={t.feed.emptyTitle}
-            text={tab === 'friends' ? t.feed.emptyText : t.feed.forYouEmpty}
+            title={list.title}
+            text={list.text}
             illustration={<img src="/icon.svg" alt="" className="size-28 rounded-[1.75rem] shadow-soft" />}
             action={tab === 'friends' && <Link to="/search?tab=people" viewTransition className={buttonClass('secondary')}>{t.feed.findPeople}</Link>}
           />

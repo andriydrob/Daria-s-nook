@@ -3,20 +3,25 @@ import { Hono } from 'hono'
 import type { AppConfig, AppEnv } from '../app.js'
 import { authUserId } from '../auth/middleware.js'
 import { resolveBook } from '../books/service.js'
-import { postLikes, posts } from '../db/schema.js'
+import { postLikes, posts, postSaves } from '../db/schema.js'
 import { ApiError, parseBody } from '../lib/errors.js'
 import { notifyReply } from '../push/notify.js'
 import { postSchema, replySchema } from '../shared/schemas.js'
 import type { PostThread } from '../shared/types.js'
+import { deleteUpload, isOwnUpload } from '../uploads/storage.js'
 import { findPost, getPost, listReplies } from './service.js'
 
-export function postRoutes({ db, push, externalApis, googleBooksKey }: AppConfig) {
+export function postRoutes({ db, push, storage, externalApis, googleBooksKey }: AppConfig) {
   return new Hono<AppEnv>()
     .post('/', async (c) => {
       const userId = authUserId(c)
-      const { body, bookId } = await parseBody(c, postSchema)
+      const { body, bookId, imageUrl } = await parseBody(c, postSchema)
+      // Photos readers attach (to notes and posts) share the 'notes' bucket
+      if (imageUrl && !isOwnUpload(storage, 'notes', userId, imageUrl)) {
+        throw new ApiError(400, 'validation_error', 'Це фото не завантажене через Nook', { imageUrl: 'Невідоме фото' })
+      }
       const book = bookId ? await resolveBook(db, bookId, externalApis && { googleBooksKey }) : null
-      const [created] = await db.insert(posts).values({ userId, body, bookId: book?.id }).returning({ id: posts.id })
+      const [created] = await db.insert(posts).values({ userId, body, imageUrl, bookId: book?.id }).returning({ id: posts.id })
       return c.json(await getPost(db, userId, created!.id), 201)
     })
     .get('/:id', async (c) => {
@@ -41,6 +46,21 @@ export function postRoutes({ db, push, externalApis, googleBooksKey }: AppConfig
       // Owner check is in the WHERE; replies and likes go with the post
       const deleted = await db.delete(posts).where(and(eq(posts.id, post.id), eq(posts.userId, userId))).returning({ id: posts.id })
       if (!deleted.length) throw new ApiError(403, 'not_your_post', 'Видалити можна лише свій допис')
+      await deleteUpload(storage, 'notes', userId, post.imageUrl)
+      return c.body(null, 204)
+    })
+    .post('/:id/save', async (c) => {
+      const userId = authUserId(c)
+      const post = await findPost(db, c.req.param('id'), userId)
+      if (post.parentId) throw new ApiError(400, 'not_a_post', 'Зберегти можна лише допис')
+      await db.insert(postSaves).values({ postId: post.id, userId }).onConflictDoNothing()
+      return c.body(null, 204)
+    })
+    // No visibility check: a bookmark can be removed even if the profile has closed since
+    .delete('/:id/save', async (c) => {
+      const userId = authUserId(c)
+      const id = c.req.param('id')
+      if (/^[0-9a-f-]{36}$/.test(id)) await db.delete(postSaves).where(and(eq(postSaves.postId, id), eq(postSaves.userId, userId)))
       return c.body(null, 204)
     })
     .post('/:id/like', async (c) => {

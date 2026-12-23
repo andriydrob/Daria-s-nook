@@ -141,8 +141,10 @@ export type Post = {
   createdAt: string
   user: UserLite
   book: BookSummary | null
+  imageUrl: string | null
   likesCount: number
   likedByMe: boolean
+  savedByMe: boolean
   repliesCount: number
 }
 export type PostThread = { post: Post; replies: Post[] }
@@ -150,8 +152,9 @@ export type PostThread = { post: Post; replies: Post[] }
 /** incoming/outgoing = a request waiting for an answer; none = nobody wrote yet */
 export type ChatStatus = 'none' | 'incoming' | 'outgoing' | 'accepted'
 export type Conversation = { user: UserLite; status: ChatStatus; lastMessage: { body: string; mine: boolean; read: boolean; createdAt: string }; unread: boolean }
+/** An empty body without a post = a forwarded post that was deleted or that this reader may not see. */
 /** `read` is about the reader's own messages: the other side has opened the chat since */
-export type ChatMessage = { id: string; body: string; mine: boolean; read: boolean; createdAt: string }
+export type ChatMessage = { id: string; body: string; post: Post | null; mine: boolean; read: boolean; createdAt: string }
 export type MessageThread = { user: UserLite; status: ChatStatus; messages: ChatMessage[] }
 
 /** The running timer. Elapsed time is computed from startedAt, so it survives reloads and closed tabs. */

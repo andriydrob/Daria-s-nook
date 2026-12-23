@@ -17,7 +17,7 @@ import { AppearancePage } from './pages/AppearancePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { FollowRequestsPage } from './pages/FollowRequestsPage'
 import { EditProfilePage } from './pages/EditProfilePage'
-import { FeedPage } from './pages/FeedPage'
+import { FeedPage, SavedPostsPage } from './pages/FeedPage'
 import { FollowListPage } from './pages/FollowListPage'
 import { LoginPage } from './pages/LoginPage'
 import { ProfilePage } from './pages/ProfilePage'
@@ -62,6 +62,7 @@ const router = createBrowserRouter([
           { path: 'stats', element: <StatsPage /> },
           { path: 'books/:id/read', element: <ReadingPage /> },
           { path: 'posts/:id', element: <PostPage /> },
+          { path: 'saved', element: <SavedPostsPage /> },
           { path: 'messages', element: <MessagesPage /> },
           { path: 'messages/:username', element: <ChatPage /> },
           { path: 'profile', element: <ProfilePage /> },

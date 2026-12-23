@@ -15,9 +15,9 @@ export function messageRoutes({ db, push }: AppConfig) {
     })
     .post('/:username', async (c) => {
       const userId = authUserId(c)
-      const { id, body } = await parseBody(c, messageSchema)
+      const message = await parseBody(c, messageSchema)
       const other = await findUserByUsername(db, c.req.param('username'))
-      await sendMessage(db, push, userId, other, body, id)
+      await sendMessage(db, push, userId, other, message)
       return c.json(await getThread(db, userId, other), 201)
     })
     .post('/:username/request', async (c) => {

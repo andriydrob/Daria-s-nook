@@ -1,10 +1,10 @@
 import { and, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm'
-import { Hono } from 'hono'
+import { Hono, type Context } from 'hono'
 import type { AppConfig, AppEnv } from '../app.js'
 import { authUserId } from '../auth/middleware.js'
 import { bookSummaryColumns, toBookSummary } from '../books/service.js'
 import { activities, books, follows, posts, reviews, users } from '../db/schema.js'
-import { recommendedPosts, selectPosts } from '../posts/service.js'
+import { recommendedPosts, savedPosts, selectPosts } from '../posts/service.js'
 import type { FeedItem, Page, Post } from '../shared/types.js'
 import { acceptedFolloweesOf, userLiteColumns } from '../users/service.js'
 
@@ -26,15 +26,17 @@ function decodeCursor(cursor: string | undefined) {
  * and doesn't skip or repeat items when new activity arrives while scrolling.
  */
 export function feedRoutes({ db }: AppConfig) {
+  // Scores change over time, so these pages go by offset; the client drops a post it already has
+  const pageByOffset = async (c: Context<AppEnv>, load: typeof recommendedPosts) => {
+    const offset = Math.min(Math.max(Number.parseInt(c.req.query('cursor') ?? '0') || 0, 0), 10_000)
+    const items = await load(db, authUserId(c), PAGE_SIZE + 1, offset)
+    const page: Page<Post> = { items: items.slice(0, PAGE_SIZE), nextCursor: items.length > PAGE_SIZE ? String(offset + PAGE_SIZE) : null }
+    return c.json(page)
+  }
+
   return new Hono<AppEnv>()
-    .get('/for-you', async (c) => {
-      const userId = authUserId(c)
-      // Scores change over time, so pages go by offset; the client drops a post it already has
-      const offset = Math.min(Math.max(Number.parseInt(c.req.query('cursor') ?? '0') || 0, 0), 10_000)
-      const items = await recommendedPosts(db, userId, PAGE_SIZE + 1, offset)
-      const page: Page<Post> = { items: items.slice(0, PAGE_SIZE), nextCursor: items.length > PAGE_SIZE ? String(offset + PAGE_SIZE) : null }
-      return c.json(page)
-    })
+    .get('/for-you', (c) => pageByOffset(c, recommendedPosts))
+    .get('/saved', (c) => pageByOffset(c, savedPosts))
     .get('/', async (c) => {
     const userId = authUserId(c)
     const cursor = decodeCursor(c.req.query('cursor'))

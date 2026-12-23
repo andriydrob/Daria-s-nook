@@ -115,10 +115,19 @@ export const reviewSchema = z.object({
 })
 
 const postBody = z.string().trim().min(1, { error: 'Напиши хоч кілька слів' }).max(1000, { error: 'До 1000 символів' })
-export const postSchema = z.object({ body: postBody, bookId: z.string().min(1).max(64).nullish() })
+export const postSchema = z
+  .object({
+    body: z.string().trim().max(1000, { error: 'До 1000 символів' }),
+    bookId: z.string().min(1).max(64).nullish(),
+    imageUrl: z.url().max(500).nullish(),
+  })
+  .refine((p) => p.body || p.imageUrl, { error: 'Напиши щось або додай фото', path: ['body'] })
 export const replySchema = z.object({ body: postBody })
 // `id` is made by the app, so sending again after a lost answer can't create a second copy
-export const messageSchema = z.object({ id: z.uuid().optional(), body: z.string().trim().min(1, { error: 'Напиши хоч кілька слів' }).max(2000, { error: 'До 2000 символів' }) })
+// `postId` = a forwarded post, with or without text.
+export const messageSchema = z
+  .object({ id: z.uuid().optional(), body: z.string().trim().max(2000, { error: 'До 2000 символів' }).default(''), postId: z.uuid().optional() })
+  .refine((m) => m.body || m.postId, { error: 'Напиши хоч кілька слів', path: ['body'] })
 
 export const noteSchema = z
   .object({
@@ -144,4 +153,6 @@ export type RegisterInput = z.infer<typeof registerSchema>
 export type LoginInput = z.infer<typeof loginSchema>
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 export type ShelfEntryInput = z.infer<typeof shelfEntrySchema>
+export type MessageInput = z.input<typeof messageSchema>
+export type PostInput = z.input<typeof postSchema>
 export type BookInput = z.infer<typeof bookInputSchema>

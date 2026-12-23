@@ -1,11 +1,12 @@
 import { and, desc, eq, inArray, ne, or, sql } from 'drizzle-orm'
 import type { Db } from '../db/client.js'
-import { conversations, messages, users, type User } from '../db/schema.js'
+import { conversations, messages, posts, users, type User } from '../db/schema.js'
 import { ApiError } from '../lib/errors.js'
 import { notifyMessage } from '../push/notify.js'
 import type { PushConfig } from '../push/send.js'
+import { findPost, selectPosts } from '../posts/service.js'
 import type { ChatStatus, Conversation, MessageThread } from '../shared/types.js'
-import { userLiteColumns } from '../users/service.js'
+import { userLiteColumns, visibleTo } from '../users/service.js'
 
 type ConversationRow = typeof conversations.$inferSelect
 
@@ -78,10 +79,14 @@ export async function getThread(db: Db, userId: string, other: User): Promise<Me
   if (newest && (!read || newest > read)) {
     await db.update(conversations).set(chat.requesterId === userId ? { requesterReadAt: newest } : { recipientReadAt: newest }).where(eq(conversations.id, chat.id))
   }
+  // Checked for whoever is looking: forwarding doesn't open a closed profile's post to outsiders
+  const postIds = rows.flatMap((m) => m.postId ?? [])
+  const shared = postIds.length ? await selectPosts(db, userId, and(inArray(posts.id, postIds), visibleTo(userId)), [desc(posts.id)], postIds.length) : []
+  const postById = new Map(shared.map(({ post }) => [post.id, post]))
   return {
     user,
     status,
-    messages: rows.reverse().map((m) => ({ id: m.id, body: m.body, mine: m.senderId === userId, read: readByOther(chat, userId, m), createdAt: m.createdAt.toISOString() })),
+    messages: rows.reverse().map((m) => ({ id: m.id, body: m.body, post: postById.get(m.postId ?? '') ?? null, mine: m.senderId === userId, read: readByOther(chat, userId, m), createdAt: m.createdAt.toISOString() })),
   }
 }
 
@@ -89,8 +94,9 @@ export async function getThread(db: Db, userId: string, other: User): Promise<Me
  * The first message to someone is the request itself. Until it's accepted the sender can't add more;
  * the recipient accepts with a button or simply by answering.
  */
-export async function sendMessage(db: Db, push: PushConfig | null, senderId: string, recipient: User, body: string, id?: string) {
+export async function sendMessage(db: Db, push: PushConfig | null, senderId: string, recipient: User, { id, body, postId }: { id?: string; body: string; postId?: string }) {
   if (senderId === recipient.id) throw new ApiError(400, 'cannot_message_self', 'Собі написати не вийде')
+  const post = postId ? await findPost(db, postId, senderId) : null
   const sent = await db.transaction(async (tx) => {
     const created = await tx.insert(conversations).values({ requesterId: senderId, recipientId: recipient.id }).onConflictDoNothing().returning({ id: conversations.id })
     // FOR UPDATE: two quick taps can't both pass the "only one message" check
@@ -103,7 +109,7 @@ export async function sendMessage(db: Db, push: PushConfig | null, senderId: str
     if (!created.length && chat.status !== 'accepted' && chat.requesterId === senderId) {
       throw new ApiError(409, 'request_pending', 'Запит уже надіслано. Дочекайся відповіді')
     }
-    await tx.insert(messages).values({ id, conversationId: chat.id, senderId, body })
+    await tx.insert(messages).values({ id, conversationId: chat.id, senderId, body, postId: post && (post.parentId ?? post.id) })
     await tx
       .update(conversations)
       .set({ lastMessageAt: sql`now()`, ...(created.length ? {} : { status: 'accepted' as const }) })

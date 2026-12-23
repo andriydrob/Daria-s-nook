@@ -22,7 +22,7 @@ function ChatRow({ chat: { user, lastMessage, unread } }: { chat: Conversation }
             <span className="truncate font-semibold">{user.displayName}</span>
             <time dateTime={lastMessage.createdAt} className="shrink-0 text-xs text-ink-muted">{timeAgo(lastMessage.createdAt)}</time>
           </span>
-          <span className={`block truncate text-sm ${unread ? 'font-semibold' : 'text-ink-muted'}`}>{lastMessage.mine && <MessageStatus status={lastMessage.read ? 'read' : 'sent'} className="mr-1" />}{lastMessage.mine && t.chat.you}{lastMessage.body}</span>
+          <span className={`block truncate text-sm ${unread ? 'font-semibold' : 'text-ink-muted'}`}>{lastMessage.mine && <MessageStatus status={lastMessage.read ? 'read' : 'sent'} className="mr-1" />}{lastMessage.mine && t.chat.you}{lastMessage.body || t.chat.sharedPost}</span>
         </span>
         {unread && <span role="img" aria-label={t.chat.newChat} className="size-2.5 shrink-0 rounded-full bg-accent" />}
       </Link>

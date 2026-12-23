@@ -64,7 +64,7 @@ export const notifyReply = (db: Db, push: PushConfig | null, recipientId: string
 /** `body` null = a request to chat: a stranger's text stays out of the notification. */
 export const notifyMessage = (db: Db, push: PushConfig | null, recipientId: string, actorId: string, body: string | null) =>
   notifyPerson(db, push, recipientId, actorId, (t, actor) => ({
-    body: body === null ? t.chatRequest(actor.name) : preview(body),
+    body: body === null ? t.chatRequest(actor.name) : body ? preview(body) : t.sharedPost(actor.name),
     url: `/messages/${actor.username}`,
     tag: `chat-${actorId}`,
   }))

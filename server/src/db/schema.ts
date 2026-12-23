@@ -250,7 +250,8 @@ export const posts = pgTable(
     userId: userRef(),
     parentId: uuid('parent_id').references((): AnyPgColumn => posts.id, { onDelete: 'cascade' }),
     bookId: uuid('book_id').references(() => books.id, { onDelete: 'set null' }),
-    body: text('body').notNull(),
+    body: text('body').notNull(), // '' = just a photo
+    imageUrl: text('image_url'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -267,6 +268,17 @@ export const postLikes = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.postId, t.userId] })],
+).enableRLS()
+
+/** Bookmarks. Only their owner sees them. */
+export const postSaves = pgTable(
+  'post_saves',
+  {
+    postId: uuid('post_id').notNull().references(() => posts.id, { onDelete: 'cascade' }),
+    userId: userRef(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.postId, t.userId] }), index('post_saves_user_time_idx').on(t.userId, t.createdAt)],
 ).enableRLS()
 
 export const chatStatus = pgEnum('chat_status', ['pending', 'accepted', 'declined'])
@@ -299,7 +311,8 @@ export const messages = pgTable(
     id: id(),
     conversationId: uuid('conversation_id').notNull().references(() => conversations.id, { onDelete: 'cascade' }),
     senderId: userRef('sender_id'),
-    body: text('body').notNull(),
+    body: text('body').notNull(), // '' = a forwarded post without text
+    postId: uuid('post_id').references(() => posts.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
   },
   (t) => [index('messages_conversation_time_idx').on(t.conversationId, t.createdAt.desc())],

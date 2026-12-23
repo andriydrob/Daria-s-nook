@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BookDetails, Conversation, FeedItem, MessageThread, Page, Post, PostThread } from '../src/shared/types.js'
 import { createTestApp, json, signUp } from './testApp.js'
 
@@ -84,6 +84,54 @@ describe('posts', () => {
     await send('/users/daria/follow', {}, max)
     await send('/me/requests/max', {}, daria)
     expect((await get<Page<Post>>('/feed/for-you', max)).items).toHaveLength(1)
+  })
+})
+
+describe('photos, bookmarks, forwarding', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('takes only the author’s own uploads and removes the file with the post', async () => {
+    const storage = { url: 'https://storage.example', serviceKey: 'key' }
+    const { app: withStorage } = await createTestApp({ storage })
+    const { auth, userId } = await signUp(withStorage, 'daria')
+    const fetchMock = vi.fn(async () => new Response())
+    vi.stubGlobal('fetch', fetchMock)
+    const publish = (imageUrl: string) => withStorage.request('/api/posts', json({ body: '', imageUrl }, auth))
+    expect((await publish('https://evil.example/x.jpg')).status).toBe(400)
+    expect((await publish(`${storage.url}/storage/v1/object/public/notes/someone-else/x.jpg`)).status).toBe(400)
+
+    const imageUrl = `${storage.url}/storage/v1/object/public/notes/${userId}/x.jpg`
+    const res = await publish(imageUrl)
+    expect(res.status).toBe(201)
+    const post = (await res.json()) as Post
+    expect(post).toMatchObject({ body: '', imageUrl })
+    await withStorage.request(`/api/posts/${post.id}`, { method: 'DELETE', headers: auth })
+    expect(fetchMock).toHaveBeenCalledWith(`${storage.url}/storage/v1/object/notes/${userId}/x.jpg`, expect.objectContaining({ method: 'DELETE' }))
+  })
+
+  it('keeps bookmarks private, last saved first', async () => {
+    const first = await write('перший', max)
+    const second = await write('другий', max)
+    await send(`/posts/${second.id}/save`, {}, daria)
+    await send(`/posts/${first.id}/save`, {}, daria)
+    const saved = async (auth: Auth) => (await get<Page<Post>>('/feed/saved', auth)).items.map((p) => [p.body, p.savedByMe])
+    expect(await saved(daria)).toEqual([['перший', true], ['другий', true]])
+    expect(await saved(max)).toEqual([])
+    await send(`/posts/${first.id}/save`, {}, daria, 'DELETE')
+    expect(await saved(daria)).toEqual([['другий', true]])
+  })
+
+  it('forwards a post into a chat, but not past a closed profile', async () => {
+    const post = await write('дивіться!', olha)
+    await send('/messages/max', { postId: post.id }, daria)
+    const seen = async () => (await get<MessageThread>('/messages/daria', max)).messages[0]
+    expect(await seen()).toMatchObject({ body: '', post: { id: post.id, body: 'дивіться!' } })
+    await send('/me/settings', { isPrivate: true }, olha, 'PATCH')
+    expect(await seen()).toMatchObject({ body: '', post: null })
+    expect((await send('/messages/olha', { postId: post.id }, daria)).status).toBe(404) // can't forward what you can't see
+    await send(`/posts/${post.id}`, {}, olha, 'DELETE')
+    expect(await seen()).toMatchObject({ body: '', post: null })
+    expect((await send('/messages/daria', { body: ' ' }, max)).status).toBe(400)
   })
 })
 

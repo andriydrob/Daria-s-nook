@@ -1,4 +1,4 @@
-import type { MessageThread } from '@shared/types'
+import type { MessageThread, Post } from '@shared/types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -15,6 +15,20 @@ import { formatDate } from '../lib/format'
 import { errorMessage } from '../lib/forms'
 
 const messageTime = (iso: string) => formatDate(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+/** A forwarded post inside a bubble; opens its discussion. */
+function SharedPost({ post }: { post: Post }) {
+  return (
+    <Link to={`/posts/${post.id}`} viewTransition className="my-1 block w-56 max-w-full overflow-hidden rounded-2xl bg-surface text-ink">
+      {post.imageUrl && <img src={post.imageUrl} alt={t.posts.photoAlt(post.user.displayName)} className="aspect-square w-full object-cover" />}
+      <span className="block p-3">
+        <span className="block truncate text-sm font-semibold">{post.user.displayName}</span>
+        {post.body && <span className="line-clamp-3 text-sm break-words">{post.body}</span>}
+        {post.book && <span className="mt-1 block truncate text-sm text-ink-muted">«{post.book.title}»</span>}
+      </span>
+    </Link>
+  )
+}
 
 type Unsent = { id: string; body: string; createdAt: string; failed: boolean }
 
@@ -84,7 +98,8 @@ export function ChatPage() {
           <ol aria-live="polite" className="flex flex-col gap-2 px-4 pb-2">
             {delivered.map((m) => (
               <li key={m.id} className={`max-w-[80%] rounded-3xl px-4 py-2 ${m.mine ? 'self-end bg-accent text-on-accent' : 'self-start bg-surface shadow-soft'}`}>
-                <p className="break-words whitespace-pre-line">{m.body}</p>
+                {m.body && <p className="break-words whitespace-pre-line">{m.body}</p>}
+                {m.post ? <SharedPost post={m.post} /> : !m.body && <p className="italic opacity-80">{t.chat.postUnavailable}</p>}
                 <span className="flex items-center justify-end gap-1 text-xs">
                   <time dateTime={m.createdAt} className="opacity-80">{messageTime(m.createdAt)}</time>
                   {m.mine && <MessageStatus status={m.read ? 'read' : 'sent'} />}
