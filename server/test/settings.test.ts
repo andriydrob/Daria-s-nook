@@ -26,6 +26,10 @@ describe('settings, private profiles, account changes', () => {
     expect((await settings({ reminderHour: 24 })).status).toBe(400)
     expect((await settings({ timeZone: 'Mars/Base' })).status).toBe(400)
     expect((await settings({ language: 'de' })).status).toBe(400)
+
+    const appearance = { theme: 'dark', palette: 'custom', text: 'l', hues: { accent: 40, bg: 80, forest: 160, wood: 55 } }
+    expect(((await (await settings({ appearance })).json()) as Me).settings.appearance).toEqual(appearance)
+    expect((await settings({ appearance: { ...appearance, theme: 'neon' } })).status).toBe(400)
   })
 
   it('turns follows of a private profile into requests and hides its shelves and reviews', async () => {

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react
 import { api, ApiError, refreshSession, setAccessToken, subscribeToSession } from '../api/client'
 import { lang, setLanguage } from '../i18n/lang'
 import { API_CACHE } from '../lib/offline'
+import { syncAppearance } from '../theme/appearance'
 import { AuthContext, type AuthState } from './AuthContext'
 
 // Public profile info only (no tokens): lets the app open signed-in while offline
@@ -30,6 +31,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUserState(next)
     setStatus(next ? 'signedIn' : 'signedOut')
     saveUser(next)
+    if (next) syncAppearance(next.settings.appearance)
     // The language is part of the account: signing in on a new device switches the app to it (one reload)
     if (next && next.settings.language !== lang) setLanguage(next.settings.language)
   }, [])

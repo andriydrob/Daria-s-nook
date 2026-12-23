@@ -6,6 +6,7 @@ import {
   date,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   primaryKey,
@@ -15,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
+import type { Appearance } from '../shared/types.js'
 
 const id = () => uuid('id').primaryKey().defaultRandom()
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
@@ -41,6 +43,7 @@ export const users = pgTable(
     reminderHour: smallint('reminder_hour'), // local hour 0–23; null = no reminder
     notifyFriends: boolean('notify_friends').notNull().default(true),
     notifyRecommendations: boolean('notify_recommendations').notNull().default(true),
+    appearance: jsonb('appearance').$type<Appearance>(), // null = never chosen
     createdAt: createdAt(),
   },
   (t) => [uniqueIndex('users_email_unique').on(t.email), uniqueIndex('users_username_unique').on(t.username)],

@@ -1,9 +1,10 @@
 import type { CSSProperties } from 'react'
+import { PALETTES, TEXT_SIZES } from '@shared/schemas'
 import { Button } from '../components/Button'
 import { PageHeader } from '../components/PageHeader'
 import { SegmentedControl } from '../components/SegmentedControl'
 import { t } from '../i18n/uk'
-import { DEFAULT_HUES, HUE_KEYS, PALETTES, TEXT_SIZES, useCustomHues, usePalette, useTextSize } from '../theme/appearance'
+import { DEFAULT_HUES, HUE_KEYS, saveAppearance, useCustomHues, usePalette, useTextSize } from '../theme/appearance'
 import { useTheme, type ThemePreference } from '../theme/useTheme'
 
 const themeOptions = Object.entries(t.profile.themeOptions) as [ThemePreference, string][]
@@ -18,7 +19,7 @@ const SWATCHES: Record<Exclude<(typeof PALETTES)[number], 'custom'>, [string, st
   berry: ['#a23a5a', '#2f5d4a'],
 }
 
-/** Theme, colour palette and text size. All of it is stored on this device and applies instantly. */
+/** Theme, colour palette and text size. Applies instantly on this device; the account keeps a copy. */
 export function AppearancePage() {
   const { preference, setPreference } = useTheme()
   const [palette, setPalette] = usePalette()
@@ -28,7 +29,8 @@ export function AppearancePage() {
   return (
     <>
       <PageHeader title={t.settings.appearance} back />
-      <div className="flex flex-col gap-6 px-5 pb-10">
+      {/* Change events bubble: every control below also saves the look to the account */}
+      <div onChange={saveAppearance} className="flex flex-col gap-6 px-5 pb-10">
         <section className="rounded-card bg-surface p-5 shadow-soft" aria-hidden="true">
           <p className="font-serif text-lg leading-relaxed">{t.settings.preview}</p>
           <div className="mt-4 flex gap-2">
@@ -85,7 +87,7 @@ export function AppearancePage() {
                 />
               </label>
             ))}
-            <Button variant="ghost" onClick={() => setHues(DEFAULT_HUES)}>{t.settings.resetColors}</Button>
+            <Button variant="ghost" onClick={() => { setHues(DEFAULT_HUES); saveAppearance() }}>{t.settings.resetColors}</Button>
           </section>
         )}
 

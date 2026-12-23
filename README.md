@@ -81,7 +81,8 @@ npm run import:gutenberg -w server
 
 Весь проєкт (фронтенд і API) розгортається як **один** проєкт Vercel; налаштування в `vercel.json`.
 
-1. Підготуй Supabase (кроки вище), використовуючи `DIRECT_URL` для міграцій.
+1. Підготуй Supabase (кроки вище), використовуючи `DIRECT_URL` для міграцій. Нові міграції застосовуй **до** пушу:
+   деплой їх не запускає.
 2. Імпортуй репозиторій у Vercel. Root Directory залиш коренем репозиторію: `vercel.json` сам задає збірку
    (`npm run build -w client`), папку `client/dist` і переадресацію `/api/*` у функцію `api/index.ts`.
 3. У Project Settings → Environment Variables додай:

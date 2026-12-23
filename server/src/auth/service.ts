@@ -29,6 +29,7 @@ export const toMe = (u: User, pendingRequests = 0): Me => ({
     reminderHour: u.reminderHour,
     notifyFriends: u.notifyFriends,
     notifyRecommendations: u.notifyRecommendations,
+    appearance: u.appearance,
   },
   pendingRequests,
 })

@@ -1,4 +1,6 @@
 // API response shapes, imported by the client so both sides stay in sync.
+import type { z } from 'zod'
+import type { appearanceSchema } from './schemas.js'
 
 /** Profile data anyone may see. Never contains email or password hash. */
 export type PublicUser = {
@@ -16,6 +18,9 @@ export type UserLite = Pick<PublicUser, 'id' | 'username' | 'displayName' | 'ava
 /** The signed-in user's own data. */
 export type Language = 'uk' | 'en'
 
+/** Theme, palette and text size (Appearance screen). */
+export type Appearance = z.infer<typeof appearanceSchema>
+
 /** The reader's own settings (Settings screen). */
 export type UserSettings = {
   yearlyGoal: number | null
@@ -26,6 +31,7 @@ export type UserSettings = {
   reminderHour: number | null
   notifyFriends: boolean
   notifyRecommendations: boolean
+  appearance: Appearance | null // null = never chosen
 }
 
 export type Me = PublicUser & { email: string; settings: UserSettings; pendingRequests: number }

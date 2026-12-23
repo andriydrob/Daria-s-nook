@@ -32,6 +32,18 @@ export const updateProfileSchema = z.object({
   avatarUrl: z.url().nullable(),
 })
 
+export const PALETTES = ['terracotta', 'forest', 'lavender', 'sea', 'berry', 'custom'] as const
+export const TEXT_SIZES = ['m', 'l', 'xl'] as const
+
+const hue = z.number().int().min(0).max(360)
+
+export const appearanceSchema = z.object({
+  theme: z.enum(['light', 'dark', 'system']),
+  palette: z.enum(PALETTES),
+  text: z.enum(TEXT_SIZES),
+  hues: z.object({ accent: hue, bg: hue, forest: hue, wood: hue }),
+})
+
 export const settingsSchema = z
   .object({
     yearlyGoal: z.number().int().min(1, { error: 'Хоча б одна книжка' }).max(500, { error: 'До 500 книжок на рік' }).nullable(),
@@ -42,6 +54,7 @@ export const settingsSchema = z
     reminderHour: z.number().int().min(0).max(23).nullable(),
     notifyFriends: z.boolean(),
     notifyRecommendations: z.boolean(),
+    appearance: appearanceSchema,
   })
   .partial()
 

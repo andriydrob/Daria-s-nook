@@ -1,9 +1,10 @@
+import { PALETTES, TEXT_SIZES } from '@shared/schemas'
+import type { Appearance } from '@shared/types'
 import { useEffect, useState } from 'react'
+import { endpoints } from '../api/endpoints'
 
-export const PALETTES = ['terracotta', 'forest', 'lavender', 'sea', 'berry', 'custom'] as const
 export type Palette = (typeof PALETTES)[number]
 
-export const TEXT_SIZES = ['m', 'l', 'xl'] as const
 export type TextSize = (typeof TEXT_SIZES)[number]
 
 /**
@@ -34,6 +35,9 @@ export type HueKey = (typeof HUE_KEYS)[number]
 export type Hues = Record<HueKey, number>
 export const DEFAULT_HUES: Hues = { accent: 40, bg: 80, forest: 160, wood: 55 }
 const HUES_KEY = 'nook-hues'
+const THEME_KEY = 'nook-theme' // written by useTheme
+const PALETTE_KEY = 'nook-palette'
+const TEXT_KEY = 'nook-text'
 
 function readHues(): Hues {
   try {
@@ -56,5 +60,40 @@ export function useCustomHues(palette: Palette) {
   return [hues, setHues] as const
 }
 
-export const usePalette = () => useHtmlSetting<Palette>('nook-palette', 'palette', 'terracotta', PALETTES)
-export const useTextSize = () => useHtmlSetting<TextSize>('nook-text', 'text', 'm', TEXT_SIZES)
+export const usePalette = () => useHtmlSetting<Palette>(PALETTE_KEY, 'palette', 'terracotta', PALETTES)
+export const useTextSize = () => useHtmlSetting<TextSize>(TEXT_KEY, 'text', 'm', TEXT_SIZES)
+
+let saveTimer: ReturnType<typeof setTimeout> | undefined
+
+/** Copies this device's look to the account. Delayed: a hue slider fires dozens of changes per second. */
+export function saveAppearance() {
+  clearTimeout(saveTimer)
+  saveTimer = setTimeout(() => {
+    const appearance = {
+      theme: localStorage.getItem(THEME_KEY) ?? 'system',
+      palette: localStorage.getItem(PALETTE_KEY) ?? 'terracotta',
+      text: localStorage.getItem(TEXT_KEY) ?? 'm',
+      hues: readHues(),
+    } as Appearance // the server validates it
+    endpoints.updateSettings({ appearance }).catch(() => {}) // best effort: the look still works on this device
+  }, 600)
+}
+
+/**
+ * localStorage is lost with a new address (every Vercel deployment has its own) or when the browser clears it.
+ * Such a device takes the look from the account; a device that has its own look keeps it.
+ */
+export function syncAppearance(saved: Appearance | null) {
+  // The Appearance screen always writes the hues, so "all defaults" also counts as a choice
+  const hasOwnLook = [THEME_KEY, PALETTE_KEY, TEXT_KEY, HUES_KEY].some((key) => localStorage.getItem(key) !== null)
+  if (hasOwnLook) {
+    if (!saved) saveAppearance() // chosen before looks were kept in the account
+    return
+  }
+  if (!saved) return
+  localStorage.setItem(THEME_KEY, saved.theme)
+  localStorage.setItem(PALETTE_KEY, saved.palette)
+  localStorage.setItem(TEXT_KEY, saved.text)
+  localStorage.setItem(HUES_KEY, JSON.stringify(saved.hues))
+  window.location.reload() // index.html applies all of it before the first paint
+}
