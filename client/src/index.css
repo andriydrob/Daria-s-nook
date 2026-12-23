@@ -205,6 +205,13 @@
   }
 }
 
+/* Swiping back on iOS already slid the screen in: playing our transition after it made the page jump (lib/backSwipe.ts) */
+[data-native-back]::view-transition-group(*),
+[data-native-back]::view-transition-old(*),
+[data-native-back]::view-transition-new(*) {
+  animation: none !important;
+}
+
 /* The reading animal hops when tapped (Analytics tab) */
 @keyframes nook-hop {
   0%, 100% { transform: translateY(0) rotate(0); }

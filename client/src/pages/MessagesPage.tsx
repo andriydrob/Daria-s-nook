@@ -7,6 +7,7 @@ import { BookRowSkeleton } from '../components/BookRow'
 import { buttonClass } from '../components/buttonStyles'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
+import { MessageStatus } from '../components/MessageStatus'
 import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n/uk'
 import { timeAgo } from '../lib/format'
@@ -21,7 +22,7 @@ function ChatRow({ chat: { user, lastMessage, unread } }: { chat: Conversation }
             <span className="truncate font-semibold">{user.displayName}</span>
             <time dateTime={lastMessage.createdAt} className="shrink-0 text-xs text-ink-muted">{timeAgo(lastMessage.createdAt)}</time>
           </span>
-          <span className={`block truncate text-sm ${unread ? 'font-semibold' : 'text-ink-muted'}`}>{lastMessage.mine && t.chat.you}{lastMessage.body}</span>
+          <span className={`block truncate text-sm ${unread ? 'font-semibold' : 'text-ink-muted'}`}>{lastMessage.mine && <MessageStatus status={lastMessage.read ? 'read' : 'sent'} className="mr-1" />}{lastMessage.mine && t.chat.you}{lastMessage.body}</span>
         </span>
         {unread && <span role="img" aria-label={t.chat.newChat} className="size-2.5 shrink-0 rounded-full bg-accent" />}
       </Link>
@@ -37,7 +38,7 @@ export function MessagesPage() {
 
   return (
     <>
-      <PageHeader title={t.chat.title} back />
+      <PageHeader title={t.chat.title} />
       {chats.isPending ? (
         [0, 1, 2].map((i) => <BookRowSkeleton key={i} />)
       ) : chats.isError ? (

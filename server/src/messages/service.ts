@@ -25,6 +25,12 @@ function statusFor(chat: ConversationRow | undefined, userId: string): ChatStatu
 
 const readAt = (chat: ConversationRow, userId: string) => (chat.requesterId === userId ? chat.requesterReadAt : chat.recipientReadAt)
 
+/** Whether the other side has read this message of mine. Not shown until they accept: a request mustn't reveal it was opened. */
+function readByOther(chat: ConversationRow, userId: string, message: { senderId: string; createdAt: Date }) {
+  const theirs = chat.requesterId === userId ? chat.recipientReadAt : chat.requesterReadAt
+  return message.senderId === userId && chat.status === 'accepted' && !!theirs && theirs >= message.createdAt
+}
+
 // shortcut: 100 latest chats, add cursor pagination when someone has more
 export async function listConversations(db: Db, userId: string): Promise<Conversation[]> {
   const rows = await db
@@ -51,7 +57,7 @@ export async function listConversations(db: Db, userId: string): Promise<Convers
     return {
       user,
       status: statusFor(chat, userId),
-      lastMessage: { body: last.body, mine, createdAt: last.createdAt.toISOString() },
+      lastMessage: { body: last.body, mine, read: readByOther(chat, userId, last), createdAt: last.createdAt.toISOString() },
       unread: !mine && (!read || last.createdAt > read),
     }
   })
@@ -75,7 +81,7 @@ export async function getThread(db: Db, userId: string, other: User): Promise<Me
   return {
     user,
     status,
-    messages: rows.reverse().map((m) => ({ id: m.id, body: m.body, mine: m.senderId === userId, createdAt: m.createdAt.toISOString() })),
+    messages: rows.reverse().map((m) => ({ id: m.id, body: m.body, mine: m.senderId === userId, read: readByOther(chat, userId, m), createdAt: m.createdAt.toISOString() })),
   }
 }
 
@@ -83,24 +89,28 @@ export async function getThread(db: Db, userId: string, other: User): Promise<Me
  * The first message to someone is the request itself. Until it's accepted the sender can't add more;
  * the recipient accepts with a button or simply by answering.
  */
-export async function sendMessage(db: Db, push: PushConfig | null, senderId: string, recipient: User, body: string) {
+export async function sendMessage(db: Db, push: PushConfig | null, senderId: string, recipient: User, body: string, id?: string) {
   if (senderId === recipient.id) throw new ApiError(400, 'cannot_message_self', 'Собі написати не вийде')
-  const isRequest = await db.transaction(async (tx) => {
+  const sent = await db.transaction(async (tx) => {
     const created = await tx.insert(conversations).values({ requesterId: senderId, recipientId: recipient.id }).onConflictDoNothing().returning({ id: conversations.id })
     // FOR UPDATE: two quick taps can't both pass the "only one message" check
     const [chat] = await tx.select().from(conversations).where(between(senderId, recipient.id)).for('update')
     if (!chat) throw new ApiError(404, 'user_not_found', 'Такого читача не знайшлося')
+    if (id) {
+      const [already] = await tx.select({ id: messages.id }).from(messages).where(and(eq(messages.id, id), eq(messages.conversationId, chat.id), eq(messages.senderId, senderId)))
+      if (already) return null // a retry of a message that did arrive
+    }
     if (!created.length && chat.status !== 'accepted' && chat.requesterId === senderId) {
       throw new ApiError(409, 'request_pending', 'Запит уже надіслано. Дочекайся відповіді')
     }
-    await tx.insert(messages).values({ conversationId: chat.id, senderId, body })
+    await tx.insert(messages).values({ id, conversationId: chat.id, senderId, body })
     await tx
       .update(conversations)
       .set({ lastMessageAt: sql`now()`, ...(created.length ? {} : { status: 'accepted' as const }) })
       .where(eq(conversations.id, chat.id))
-    return created.length > 0
+    return { isRequest: created.length > 0 }
   })
-  await notifyMessage(db, push, recipient.id, senderId, isRequest ? null : body)
+  if (sent) await notifyMessage(db, push, recipient.id, senderId, sent.isRequest ? null : body)
 }
 
 export async function answerChatRequest(db: Db, userId: string, requester: User, accept: boolean) {

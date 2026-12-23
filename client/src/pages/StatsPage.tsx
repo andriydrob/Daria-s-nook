@@ -37,7 +37,7 @@ export function StatsPage() {
   const navButton = 'flex size-11 items-center justify-center rounded-full text-ink-muted active:bg-surface-2 disabled:opacity-30'
   return (
     <>
-      <PageHeader title={t.stats.title}>
+      <PageHeader title={t.stats.title} back>
         <div className="mt-2 flex items-center justify-between">
           <button type="button" onClick={() => go(-1)} aria-label={t.stats.prev} className={navButton}><BackIcon /></button>
           <h2 aria-live="polite" className="text-lg font-semibold first-letter:uppercase">{title}</h2>

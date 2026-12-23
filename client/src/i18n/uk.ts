@@ -42,7 +42,7 @@ export const uk = {
     release: 'Відпусти, щоб оновити',
     refreshing: 'Оновлюю…',
   },
-  nav: { home: 'Головна', search: 'Пошук', shelves: 'Мої книги', stats: 'Статистика', add: 'Додати книгу', profile: 'Профіль', label: 'Основна навігація' },
+  nav: { home: 'Головна', search: 'Пошук', shelves: 'Мої книги', messages: 'Чати', add: 'Додати книгу', profile: 'Профіль', label: 'Основна навігація' },
   auth: {
     welcome: 'Ласкаво просимо до затишного куточка читачів',
     loginTitle: 'З поверненням!',
@@ -114,6 +114,8 @@ export const uk = {
     decline: 'Відхилити',
     message: 'Повідомлення',
     send: 'Надіслати',
+    status: { sending: 'Надсилається', sent: 'Відправлено', read: 'Прочитано', failed: 'Не відправлено' },
+    retry: 'Повторити',
   },
   search: {
     title: 'Пошук',

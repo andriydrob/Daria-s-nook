@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { t } from '../i18n/uk'
+import { animateNextBack } from '../lib/backSwipe'
 import { BackIcon } from './icons'
 
 type Props = { title: string; back?: boolean; action?: ReactNode; children?: ReactNode; large?: boolean }
@@ -9,7 +10,7 @@ type Props = { title: string; back?: boolean; action?: ReactNode; children?: Rea
 export function PageHeader({ title, back, action, children, large = !back }: Props) {
   const navigate = useNavigate()
   // A deep link has no history to go back to: fall back to the home screen
-  const goBack = () => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/', { replace: true }))
+  const goBack = () => (window.history.state?.idx > 0 ? (animateNextBack(), navigate(-1)) : navigate('/', { replace: true }))
 
   return (
     <header className="sticky top-0 z-10 bg-bg/90 px-5 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 backdrop-blur-md">

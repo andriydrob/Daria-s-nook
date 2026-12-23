@@ -41,7 +41,7 @@ export const en: Strings = {
     release: 'Release to refresh',
     refreshing: 'Refreshing…',
   },
-  nav: { home: 'Home', search: 'Search', shelves: 'My books', stats: 'Stats', add: 'Add a book', profile: 'Profile', label: 'Main navigation' },
+  nav: { home: 'Home', search: 'Search', shelves: 'My books', messages: 'Chats', add: 'Add a book', profile: 'Profile', label: 'Main navigation' },
   auth: {
     welcome: 'Welcome to a cosy corner for readers',
     loginTitle: 'Welcome back!',
@@ -113,6 +113,8 @@ export const en: Strings = {
     decline: 'Decline',
     message: 'Message',
     send: 'Send',
+    status: { sending: 'Sending', sent: 'Sent', read: 'Read', failed: 'Not sent' },
+    retry: 'Retry',
   },
   search: {
     title: 'Search',

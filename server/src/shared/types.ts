@@ -149,8 +149,9 @@ export type PostThread = { post: Post; replies: Post[] }
 
 /** incoming/outgoing = a request waiting for an answer; none = nobody wrote yet */
 export type ChatStatus = 'none' | 'incoming' | 'outgoing' | 'accepted'
-export type Conversation = { user: UserLite; status: ChatStatus; lastMessage: { body: string; mine: boolean; createdAt: string }; unread: boolean }
-export type ChatMessage = { id: string; body: string; mine: boolean; createdAt: string }
+export type Conversation = { user: UserLite; status: ChatStatus; lastMessage: { body: string; mine: boolean; read: boolean; createdAt: string }; unread: boolean }
+/** `read` is about the reader's own messages: the other side has opened the chat since */
+export type ChatMessage = { id: string; body: string; mine: boolean; read: boolean; createdAt: string }
 export type MessageThread = { user: UserLite; status: ChatStatus; messages: ChatMessage[] }
 
 /** The running timer. Elapsed time is computed from startedAt, so it survives reloads and closed tabs. */

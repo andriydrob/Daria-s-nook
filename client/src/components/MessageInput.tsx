@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { errorMessage } from '../lib/forms'
 import { SendIcon } from './icons'
 
-type Props = { label: string; sendLabel: string; maxLength: number; onSend: (body: string) => Promise<unknown> }
+type Props = { label: string; sendLabel: string; maxLength: number; onSend: (body: string) => void | Promise<unknown> }
 
 /** One-line composer at the bottom of a discussion or a chat, above the tab bar. Keeps the text if sending fails. */
 export function MessageInput({ label, sendLabel, maxLength, onSend }: Props) {

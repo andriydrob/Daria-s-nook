@@ -107,6 +107,28 @@ describe('messages', () => {
     expect((await send('/messages/max', { body: 'я' }, max)).status).toBe(400)
   })
 
+  it('tells the sender when a message is read, but not that a request was opened', async () => {
+    const mine = async () => (await get<MessageThread>('/messages/max', daria)).messages.map((m) => m.read)
+    await send('/messages/max', { body: 'Привіт!' }, daria)
+    await get('/messages/daria', max)
+    expect(await mine()).toEqual([false])
+    await send('/messages/daria/request', {}, max)
+    expect(await mine()).toEqual([true])
+    await send('/messages/max', { body: 'Як справи?' }, daria)
+    expect(await mine()).toEqual([true, false])
+    expect((await chats(daria))[0]!.lastMessage.read).toBe(false)
+    await get('/messages/daria', max)
+    expect(await mine()).toEqual([true, true])
+    expect((await chats(daria))[0]!.lastMessage.read).toBe(true)
+  })
+
+  it('stores a message once when the app sends it again', async () => {
+    const message = { id: '3f0c1c0e-6d5b-4a55-9b1e-0a8f6f1d2c3b', body: 'Привіт!' }
+    expect((await send('/messages/max', message, daria)).status).toBe(201)
+    expect((await send('/messages/max', message, daria)).status).toBe(201)
+    expect((await get<MessageThread>('/messages/max', daria)).messages).toHaveLength(1)
+  })
+
   it('hides a declined request without telling the sender; answering later opens the chat', async () => {
     await send('/messages/max', { body: 'Привіт!' }, daria)
     await send('/messages/daria/request', {}, max, 'DELETE')

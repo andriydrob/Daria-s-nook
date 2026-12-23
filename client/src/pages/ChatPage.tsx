@@ -1,3 +1,4 @@
+import type { MessageThread } from '@shared/types'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -6,11 +7,16 @@ import { Avatar } from '../components/Avatar'
 import { Button } from '../components/Button'
 import { ErrorState } from '../components/ErrorState'
 import { MessageInput } from '../components/MessageInput'
+import { MessageStatus } from '../components/MessageStatus'
 import { PageHeader } from '../components/PageHeader'
 import { Skeleton } from '../components/Skeleton'
 import { t } from '../i18n/uk'
 import { formatDate } from '../lib/format'
 import { errorMessage } from '../lib/forms'
+
+const messageTime = (iso: string) => formatDate(iso, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+
+type Unsent = { id: string; body: string; createdAt: string; failed: boolean }
 
 /** A private chat with one reader. The first message is a request the other side accepts or declines. */
 export function ChatPage() {
@@ -27,8 +33,33 @@ export function ChatPage() {
     },
   })
 
+  // Messages on their way or failed. In the query cache, not in state, so they're still here after leaving the chat.
+  // shortcut: lost when the app is closed, keep them in localStorage if that turns out to matter
+  const outbox = useQuery<Unsent[]>({ queryKey: keys.outbox(username), queryFn: () => [], enabled: false, initialData: [], gcTime: Infinity })
+  const setOutbox = (update: (list: Unsent[]) => Unsent[]) => queryClient.setQueryData<Unsent[]>(keys.outbox(username), (list) => update(list ?? []))
+  const queue = useRef(Promise.resolve()) // one at a time, so quick messages arrive in order
+
+  const deliver = async ({ id, body }: Unsent) => {
+    try {
+      const updated = await endpoints.sendMessage(username, { id, body })
+      await queryClient.cancelQueries({ queryKey: keys.messages(username) }) // an older poll must not overwrite this
+      queryClient.setQueryData<MessageThread>(keys.messages(username), updated)
+      setOutbox((list) => list.filter((m) => m.id !== id))
+      void queryClient.invalidateQueries({ queryKey: keys.conversations, exact: true })
+    } catch {
+      setOutbox((list) => list.map((m) => (m.id === id ? { ...m, failed: true } : m)))
+    }
+  }
+  const send = (message: Unsent) => {
+    setOutbox((list) => [...list.filter((m) => m.id !== message.id), message])
+    queue.current = queue.current.then(() => deliver(message))
+  }
+
+  const delivered = thread.data?.messages ?? []
+  const unsent = outbox.data.filter((m) => !delivered.some((d) => d.id === m.id)) // a poll may bring it before the answer does
+
   // Newest message in view on open and when one arrives. Opening also marked it read: refresh the badge
-  const lastId = thread.data?.messages.at(-1)?.id
+  const lastId = (unsent.at(-1) ?? delivered.at(-1))?.id
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!lastId) return
@@ -51,10 +82,27 @@ export function ChatPage() {
       ) : (
         <>
           <ol aria-live="polite" className="flex flex-col gap-2 px-4 pb-2">
-            {data.messages.map((m) => (
+            {delivered.map((m) => (
               <li key={m.id} className={`max-w-[80%] rounded-3xl px-4 py-2 ${m.mine ? 'self-end bg-accent text-on-accent' : 'self-start bg-surface shadow-soft'}`}>
                 <p className="break-words whitespace-pre-line">{m.body}</p>
-                <time dateTime={m.createdAt} className="block text-right text-xs opacity-80">{formatDate(m.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</time>
+                <span className="flex items-center justify-end gap-1 text-xs">
+                  <time dateTime={m.createdAt} className="opacity-80">{messageTime(m.createdAt)}</time>
+                  {m.mine && <MessageStatus status={m.read ? 'read' : 'sent'} />}
+                </span>
+              </li>
+            ))}
+            {unsent.map((m) => (
+              // A failed one is on a light bubble: a red tick can't be seen on the accent colour
+              <li key={m.id} className={`max-w-[80%] self-end rounded-3xl px-4 py-2 ${m.failed ? 'border border-line bg-surface' : 'bg-accent text-on-accent'}`}>
+                <p className="break-words whitespace-pre-line">{m.body}</p>
+                <span className="flex items-center justify-end gap-1 text-xs">
+                  {m.failed ? (
+                    <button type="button" onClick={() => send({ ...m, failed: false })} className="-my-2 min-h-11 font-semibold text-accent">{t.chat.status.failed}. {t.chat.retry}</button>
+                  ) : (
+                    <time dateTime={m.createdAt} className="opacity-80">{messageTime(m.createdAt)}</time>
+                  )}
+                  <MessageStatus status={m.failed ? 'failed' : 'sending'} />
+                </span>
               </li>
             ))}
           </ol>
@@ -70,12 +118,12 @@ export function ChatPage() {
           )}
           {data.status === 'outgoing' && <p className="px-8 py-4 text-center text-sm text-ink-muted">{t.chat.waiting}</p>}
           {data.status === 'none' && <p className="px-8 py-4 text-center text-sm text-ink-muted">{t.chat.firstHint}</p>}
-          {(data.status === 'accepted' || data.status === 'none') && (
+          {(data.status === 'accepted' || (data.status === 'none' && unsent.length === 0)) && (
             <MessageInput
               label={t.chat.message}
               sendLabel={t.chat.send}
               maxLength={2000}
-              onSend={async (body) => queryClient.setQueryData(keys.messages(username), await endpoints.sendMessage(username, body))}
+              onSend={(body) => send({ id: crypto.randomUUID(), body, createdAt: new Date().toISOString(), failed: false })}
             />
           )}
           <div ref={end} className="scroll-mb-40" />

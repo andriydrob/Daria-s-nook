@@ -117,7 +117,8 @@ export const reviewSchema = z.object({
 const postBody = z.string().trim().min(1, { error: 'Напиши хоч кілька слів' }).max(1000, { error: 'До 1000 символів' })
 export const postSchema = z.object({ body: postBody, bookId: z.string().min(1).max(64).nullish() })
 export const replySchema = z.object({ body: postBody })
-export const messageSchema = z.object({ body: z.string().trim().min(1, { error: 'Напиши хоч кілька слів' }).max(2000, { error: 'До 2000 символів' }) })
+// `id` is made by the app, so sending again after a lost answer can't create a second copy
+export const messageSchema = z.object({ id: z.uuid().optional(), body: z.string().trim().min(1, { error: 'Напиши хоч кілька слів' }).max(2000, { error: 'До 2000 символів' }) })
 
 export const noteSchema = z
   .object({

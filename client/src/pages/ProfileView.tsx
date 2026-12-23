@@ -5,9 +5,10 @@ import { Link } from 'react-router'
 import { endpoints, keys } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
 import { Avatar } from '../components/Avatar'
-import { LockIcon } from '../components/icons'
+import { ChartIcon, LockIcon } from '../components/icons'
 import { BookCover } from '../components/BookCover'
 import { ErrorState } from '../components/ErrorState'
+import { IconBadge, SettingsLink } from '../components/Settings'
 import { Shelf } from '../components/Shelf'
 import { Skeleton } from '../components/Skeleton'
 import { t } from '../i18n/uk'
@@ -111,6 +112,12 @@ export function ProfileView({ username, action }: { username: string; action?: (
       </dl>
 
       {goal ? <GoalProgress done={stats.readThisYear} goal={goal} /> : null}
+
+      {profile.data.isMe && (
+        <ul className="mx-5 overflow-hidden rounded-card bg-surface shadow-soft">
+          <SettingsLink to="/stats" icon={<IconBadge color="#3d6b4f"><ChartIcon /></IconBadge>} label={t.stats.title} />
+        </ul>
+      )}
 
       {!canSeeShelves && (
         <section className="mx-5 flex flex-col items-center gap-2 rounded-card bg-surface p-6 text-center shadow-soft">

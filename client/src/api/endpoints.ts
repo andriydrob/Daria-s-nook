@@ -99,7 +99,7 @@ export const endpoints = {
 
   conversations: () => api<Conversation[]>('/messages'),
   messages: (username: string) => api<MessageThread>(`/messages/${encodeURIComponent(username)}`),
-  sendMessage: (username: string, body: string) => api<MessageThread>(`/messages/${encodeURIComponent(username)}`, { method: 'POST', body: { body } }),
+  sendMessage: (username: string, message: { id: string; body: string }) => api<MessageThread>(`/messages/${encodeURIComponent(username)}`, { method: 'POST', body: message }),
   answerChatRequest: (username: string, accept: boolean) =>
     api<void>(`/messages/${encodeURIComponent(username)}/request`, { method: accept ? 'POST' : 'DELETE' }),
 
@@ -122,6 +122,8 @@ export const keys = {
   post: (id: string) => ['posts', 'thread', id] as const,
   conversations: ['messages'] as const,
   messages: (username: string) => ['messages', username] as const,
+  // Not under 'messages': these exist only on this device until they're delivered
+  outbox: (username: string) => ['outbox', username] as const,
   // Everything under 'reading' is refreshed together after a timer starts or stops
   reading: ['reading'] as const,
   activeSession: ['reading', 'active'] as const,

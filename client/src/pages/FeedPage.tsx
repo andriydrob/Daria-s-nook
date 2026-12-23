@@ -1,5 +1,5 @@
 import type { FeedItem, Page, Post } from '@shared/types'
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { endpoints, keys } from '../api/endpoints'
@@ -11,7 +11,6 @@ import { buttonClass } from '../components/buttonStyles'
 import { ComposeSheet } from '../components/ComposeSheet'
 import { EmptyState } from '../components/EmptyState'
 import { ErrorState } from '../components/ErrorState'
-import { MailIcon } from '../components/icons'
 import { InstallPrompt } from '../components/InstallPrompt'
 import { PageHeader } from '../components/PageHeader'
 import { PostCard } from '../components/PostCard'
@@ -58,17 +57,6 @@ function FeedCard({ item }: { item: FeedItem }) {
 type Tab = 'friends' | 'forYou'
 const tabs = Object.entries(t.feed.tabs) as [Tab, string][]
 
-function MessagesLink() {
-  const chats = useQuery({ queryKey: keys.conversations, queryFn: endpoints.conversations, refetchInterval: 60_000 })
-  const unread = chats.data?.filter((c) => c.unread).length ?? 0
-  return (
-    <Link to="/messages" viewTransition aria-label={unread ? `${t.chat.title}: ${t.chat.unread(unread)}` : t.chat.title} className="relative flex size-11 items-center justify-center rounded-full text-ink active:bg-surface-2">
-      <MailIcon />
-      {unread > 0 && <span aria-hidden="true" className="absolute top-0.5 right-0 min-w-5 rounded-full bg-accent px-1 text-center text-xs leading-5 font-bold text-on-accent">{unread}</span>}
-    </Link>
-  )
-}
-
 /** Home: friends' posts and book news, or recommended posts from everyone. The tab is in the URL, so "back" returns to it. */
 export function FeedPage() {
   const me = useMe()
@@ -78,7 +66,7 @@ export function FeedPage() {
 
   return (
     <>
-      <PageHeader title={t.appName} action={<MessagesLink />}>
+      <PageHeader title={t.appName}>
         <div className="mt-2">
           <SegmentedControl name="feed" label={t.feed.tabsLabel} value={tab} options={tabs} onChange={(next) => setParams(next === 'forYou' ? { tab: next } : {}, { replace: true })} />
         </div>
