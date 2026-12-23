@@ -26,7 +26,7 @@ export function PostPage() {
         <>
           <div className="flex flex-col gap-3 px-4 pb-4">
             <PostCard post={thread.data.post} inThread onDeleted={() => navigate('/', { replace: true })} />
-            <h2 className="mt-2 px-1 font-semibold text-ink-muted">{thread.data.replies.length ? t.posts.replies(thread.data.post.repliesCount) : t.posts.noReplies}</h2>
+            <h2 className="mt-2 px-1 font-semibold text-ink-muted">{thread.data.replies.length ? t.posts.replies(thread.data.replies.length) : t.posts.noReplies}</h2>
             {thread.data.replies.map((reply) => <PostCard key={reply.id} post={reply} inThread isReply />)}
           </div>
           <MessageInput

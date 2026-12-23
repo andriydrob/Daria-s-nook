@@ -105,7 +105,9 @@ export type Profile = {
   /** Asked to follow a private profile, waiting for approval */
   requested: boolean
   isPrivate: boolean
-  /** False for a private profile the viewer doesn't follow: shelves and activity stay hidden */
+  /** The viewer blocked this reader */
+  isBlocked: boolean
+  /** False for a blocked reader or a private profile the viewer doesn't follow: shelves and activity stay hidden */
   canSeeShelves: boolean
 }
 
@@ -149,8 +151,8 @@ export type Post = {
 }
 export type PostThread = { post: Post; replies: Post[] }
 
-/** incoming/outgoing = a request waiting for an answer; none = nobody wrote yet */
-export type ChatStatus = 'none' | 'incoming' | 'outgoing' | 'accepted'
+/** incoming/outgoing = a request waiting for an answer; none = nobody wrote yet; blocked = by the reader who is looking */
+export type ChatStatus = 'none' | 'blocked' | 'incoming' | 'outgoing' | 'accepted'
 export type Conversation = { user: UserLite; status: ChatStatus; lastMessage: { body: string; mine: boolean; read: boolean; createdAt: string }; unread: boolean }
 /** An empty body without a post = a forwarded post that was deleted or that this reader may not see. */
 /** `read` is about the reader's own messages: the other side has opened the chat since */

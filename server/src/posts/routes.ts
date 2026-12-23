@@ -42,10 +42,11 @@ export function postRoutes({ db, push, storage, externalApis, googleBooksKey }: 
     })
     .delete('/:id', async (c) => {
       const userId = authUserId(c)
-      const post = await findPost(db, c.req.param('id'), userId)
-      // Owner check is in the WHERE; replies and likes go with the post
-      const deleted = await db.delete(posts).where(and(eq(posts.id, post.id), eq(posts.userId, userId))).returning({ id: posts.id })
-      if (!deleted.length) throw new ApiError(403, 'not_your_post', 'Видалити можна лише свій допис')
+      const id = c.req.param('id')
+      // Owner check is in the WHERE; replies and likes go with the post. Your own reply can go even if you no longer see the discussion
+      const [post] = /^[0-9a-f-]{36}$/.test(id) ? await db.delete(posts).where(and(eq(posts.id, id), eq(posts.userId, userId))).returning() : []
+      if (!post) await findPost(db, id, userId) // 404 if there's nothing to see
+      if (!post) throw new ApiError(403, 'not_your_post', 'Видалити можна лише свій допис')
       await deleteUpload(storage, 'notes', userId, post.imageUrl)
       return c.body(null, 204)
     })

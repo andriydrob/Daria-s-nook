@@ -1,4 +1,4 @@
-import type { BookInput, MessageInput, PostInput, ShelfEntryInput, UpdateProfileInput } from '@shared/schemas'
+import type { BookInput, MessageInput, PostInput, ReportInput, ShelfEntryInput, UpdateProfileInput } from '@shared/schemas'
 import type {
   ActiveSession,
   AuthResponse,
@@ -61,6 +61,10 @@ export const endpoints = {
   followRequests: () => api<UserLite[]>('/me/requests'),
   answerRequest: (username: string, approve: boolean) =>
     api<void>(`/me/requests/${encodeURIComponent(username)}`, { method: approve ? 'POST' : 'DELETE' }),
+
+  blockedUsers: () => api<UserLite[]>('/me/blocks'),
+  setBlocked: (username: string, blocked: boolean) => api<void>(`/users/${encodeURIComponent(username)}/block`, { method: blocked ? 'POST' : 'DELETE' }),
+  report: (report: ReportInput) => api<void>('/reports', { method: 'POST', body: report }),
 
   pushKey: () => api<{ publicKey: string }>('/push/key'),
   subscribePush: (subscription: PushSubscriptionJSON & { replaces?: string }) => api<void>('/push/subscription', { method: 'POST', body: subscription }),
@@ -136,4 +140,5 @@ export const keys = {
   readingNow: ['reading', 'now'] as const,
   notes: (bookId: string) => ['reading', 'notes', bookId] as const,
   followRequests: ['followRequests'] as const,
+  blockedUsers: ['blockedUsers'] as const,
 }

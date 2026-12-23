@@ -55,6 +55,12 @@ export const DoubleCheckIcon = (p: SVGProps<SVGSVGElement>) => (
 export const BookmarkIcon = ({ filled, ...p }: SVGProps<SVGSVGElement> & { filled?: boolean }) => (
   <Icon fill={filled ? 'currentColor' : 'none'} {...p}><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4.5L6 20V5a1 1 0 0 1 1-1z" /></Icon>
 )
+export const MoreIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon strokeWidth={3} {...p}><path d="M5 12h.01M12 12h.01M19 12h.01" /></Icon>
+)
+export const BlockIcon = (p: SVGProps<SVGSVGElement>) => (
+  <Icon {...p}><circle cx="12" cy="12" r="8" /><path d="m6.5 6.5 11 11" /></Icon>
+)
 export const ExternalIcon = (p: SVGProps<SVGSVGElement>) => (
   <Icon {...p}><path d="M14 5h5v5M19 5l-8 8M17 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h4" /></Icon>
 )

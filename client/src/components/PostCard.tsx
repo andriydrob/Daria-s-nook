@@ -11,6 +11,7 @@ import { patchPost } from '../lib/posts'
 import { Avatar } from './Avatar'
 import { BookCover } from './BookCover'
 import { BookmarkIcon, ChatIcon, HeartIcon, SendIcon, TrashIcon } from './icons'
+import { ModerationButton } from './ModerationButton'
 import { SharePostSheet } from './SharePostSheet'
 
 const actionClass = 'flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-ink-muted active:bg-surface-2'
@@ -107,6 +108,7 @@ export function PostCard({ post, inThread, isReply, onDeleted }: Props) {
             </button>
           </>
         )}
+        {user.id !== me.id && <ModerationButton user={user} postId={post.id} className="ml-auto" />}
         {user.id === me.id && (
           // Two taps: deleting also removes everyone's replies and can't be undone
           <button

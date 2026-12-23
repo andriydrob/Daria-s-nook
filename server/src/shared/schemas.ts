@@ -129,6 +129,17 @@ export const messageSchema = z
   .object({ id: z.uuid().optional(), body: z.string().trim().max(2000, { error: 'До 2000 символів' }).default(''), postId: z.uuid().optional() })
   .refine((m) => m.body || m.postId, { error: 'Напиши хоч кілька слів', path: ['body'] })
 
+export const REPORT_REASONS = ['spam', 'abuse', 'explicit', 'other'] as const
+/** About a post, or about a person when there's no postId. */
+export const reportSchema = z
+  .object({
+    postId: z.uuid().optional(),
+    username: z.string().min(1).max(30).optional(),
+    reason: z.enum(REPORT_REASONS),
+    details: z.string().trim().max(1000, { error: 'До 1000 символів' }).optional(),
+  })
+  .refine((r) => r.postId || r.username, { path: ['username'] })
+
 export const noteSchema = z
   .object({
     body: z.string().trim().max(2000, { error: 'Нотатка до 2000 символів' }).nullish().transform((v) => v || null),
@@ -155,4 +166,5 @@ export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 export type ShelfEntryInput = z.infer<typeof shelfEntrySchema>
 export type MessageInput = z.input<typeof messageSchema>
 export type PostInput = z.input<typeof postSchema>
+export type ReportInput = z.input<typeof reportSchema>
 export type BookInput = z.infer<typeof bookInputSchema>

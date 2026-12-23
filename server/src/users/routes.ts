@@ -102,30 +102,30 @@ export function userRoutes({ db, storage, push }: AppConfig) {
       // ── Other readers (public) ──
       .get('/users', async (c) => {
         const q = (c.req.query('q') ?? '').trim().slice(0, 50)
-        return c.json(q.length < 2 ? [] : await searchUsers(db, q))
+        return c.json(q.length < 2 ? [] : await searchUsers(db, q, c.var.userId))
       })
       .get('/users/:username', async (c) => {
-        const user = await findUserByUsername(db, c.req.param('username'))
+        const user = await findUserByUsername(db, c.req.param('username'), c.var.userId)
         return c.json(await getProfile(db, user, c.var.userId))
       })
       .get('/users/:username/shelf', async (c) => {
-        const user = await findUserByUsername(db, c.req.param('username'))
+        const user = await findUserByUsername(db, c.req.param('username'), c.var.userId)
         await assertCanSeeProfile(db, user, c.var.userId)
         // Notes are private: they are only returned on the owner's own /shelf
         const items = await listShelf(db, user.id, { status: parseStatus(c.req.query('status')), sort: parseSort(c.req.query('sort')) })
         return c.json(items.map((item) => ({ ...item, note: null })))
       })
       .get('/users/:username/:direction{followers|following}', async (c) => {
-        const user = await findUserByUsername(db, c.req.param('username'))
+        const user = await findUserByUsername(db, c.req.param('username'), c.var.userId)
         await assertCanSeeProfile(db, user, c.var.userId)
-        return c.json(await listFollows(db, user, c.req.param('direction') as 'followers' | 'following'))
+        return c.json(await listFollows(db, user, c.req.param('direction') as 'followers' | 'following', c.var.userId))
       })
       .post('/users/:username/follow', async (c) => {
-        await follow(db, push, authUserId(c), await findUserByUsername(db, c.req.param('username')))
+        await follow(db, push, authUserId(c), await findUserByUsername(db, c.req.param('username'), c.var.userId))
         return c.body(null, 204)
       })
       .delete('/users/:username/follow', async (c) => {
-        await unfollow(db, authUserId(c), await findUserByUsername(db, c.req.param('username')))
+        await unfollow(db, authUserId(c), await findUserByUsername(db, c.req.param('username'), c.var.userId))
         return c.body(null, 204)
       })
   )

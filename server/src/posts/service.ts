@@ -4,7 +4,7 @@ import type { Db } from '../db/client.js'
 import { books, posts, postLikes, postSaves, userBooks, users } from '../db/schema.js'
 import { ApiError } from '../lib/errors.js'
 import type { Post } from '../shared/types.js'
-import { userLiteColumns, visibleTo } from '../users/service.js'
+import { notBlocked, userLiteColumns, visibleTo } from '../users/service.js'
 
 const likesCount = sql<number>`(select count(*) from ${postLikes} l where l.post_id = ${posts.id})`.mapWith(Number)
 const repliesCount = sql<number>`(select count(*) from ${posts} r where r.parent_id = ${posts.id})`.mapWith(Number)
@@ -67,20 +67,21 @@ export async function savedPosts(db: Db, viewerId: string, limit: number, offset
   return rows.map((r) => r.post)
 }
 
-/** A post or reply the viewer may see. A reply is as visible as the post it belongs to. */
+/** A post or reply the viewer may see. A reply is as visible as the post it belongs to, unless its own author is blocked. */
 export async function findPost(db: Db, id: string, viewerId: string) {
   const [post] = /^[0-9a-f-]{36}$/.test(id) ? await db.select().from(posts).where(eq(posts.id, id)) : []
   const rootId = post?.parentId ?? post?.id
   const [visible] = rootId
     ? await db.select({ id: posts.id }).from(posts).innerJoin(users, eq(users.id, posts.userId)).where(and(eq(posts.id, rootId), visibleTo(viewerId)))
     : []
-  if (!post || !visible) throw new ApiError(404, 'post_not_found', 'Допис не знайдено')
+  const [author] = visible && post!.parentId ? await db.select({ id: users.id }).from(users).where(and(eq(users.id, post!.userId), notBlocked(viewerId))) : [visible]
+  if (!post || !author) throw new ApiError(404, 'post_not_found', 'Допис не знайдено')
   return post
 }
 
 // shortcut: first 200 replies, add cursor pagination when discussions get that long
 export const listReplies = async (db: Db, viewerId: string, postId: string) =>
-  (await selectPosts(db, viewerId, eq(posts.parentId, postId), [asc(posts.createdAt), asc(posts.id)], 200)).map((r) => r.post)
+  (await selectPosts(db, viewerId, and(eq(posts.parentId, postId), notBlocked(viewerId)), [asc(posts.createdAt), asc(posts.id)], 200)).map((r) => r.post)
 
 export async function getPost(db: Db, viewerId: string, id: string): Promise<Post> {
   const [row] = await selectPosts(db, viewerId, eq(posts.id, id), [asc(posts.id)], 1)

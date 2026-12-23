@@ -1,11 +1,12 @@
 import type { Profile } from '@shared/types'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from 'react-router'
 import { endpoints, keys } from '../api/endpoints'
 import { useAuth } from '../auth/AuthContext'
 import { Button } from '../components/Button'
 import { buttonClass } from '../components/buttonStyles'
 import { MailIcon } from '../components/icons'
+import { ModerationButton, UnblockButton } from '../components/ModerationButton'
 import { PageHeader } from '../components/PageHeader'
 import { t } from '../i18n/uk'
 import { ProfileView } from './ProfileView'
@@ -44,14 +45,17 @@ function FollowButton({ username, isFollowing, requested }: { username: string; 
 export function UserPage() {
   const { username = '' } = useParams()
   const { status } = useAuth()
+  const profile = useQuery({ queryKey: keys.profile(username), queryFn: () => endpoints.profile(username), enabled: false }).data // loaded by ProfileView
   return (
     <>
-      <PageHeader title={`@${username}`} back />
+      <PageHeader title={`@${username}`} back action={status === 'signedIn' && profile && !profile.isMe && !profile.isBlocked && <ModerationButton user={profile.user} />} />
       <ProfileView
         username={username}
-        action={({ isMe, isFollowing, requested }) =>
+        action={({ isMe, isFollowing, requested, isBlocked }) =>
           isMe ? (
             <Link to="/profile/edit" className={buttonClass('secondary')}>{t.profile.edit}</Link>
+          ) : isBlocked ? (
+            <UnblockButton username={username} />
           ) : status === 'signedIn' ? (
             <div className="flex w-full max-w-xs flex-col gap-2">
               <FollowButton username={username} isFollowing={isFollowing} requested={requested} />

@@ -17,6 +17,7 @@ import { AppearancePage } from './pages/AppearancePage'
 import { SettingsPage } from './pages/SettingsPage'
 import { FollowRequestsPage } from './pages/FollowRequestsPage'
 import { EditProfilePage } from './pages/EditProfilePage'
+import { BlockedUsersPage } from './pages/BlockedUsersPage'
 import { FeedPage, SavedPostsPage } from './pages/FeedPage'
 import { FollowListPage } from './pages/FollowListPage'
 import { LoginPage } from './pages/LoginPage'
@@ -70,6 +71,7 @@ const router = createBrowserRouter([
           { path: 'settings', element: <SettingsPage /> },
           { path: 'settings/appearance', element: <AppearancePage /> },
           { path: 'settings/requests', element: <FollowRequestsPage /> },
+          { path: 'settings/blocked', element: <BlockedUsersPage /> },
           { path: 'books/new', element: <BookFormPage /> },
           { path: 'books/:id/edit', element: <BookFormPage /> },
         ],

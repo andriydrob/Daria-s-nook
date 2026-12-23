@@ -8,6 +8,7 @@ import { Button } from '../components/Button'
 import { ErrorState } from '../components/ErrorState'
 import { MessageInput } from '../components/MessageInput'
 import { MessageStatus } from '../components/MessageStatus'
+import { ModerationButton } from '../components/ModerationButton'
 import { PageHeader } from '../components/PageHeader'
 import { Skeleton } from '../components/Skeleton'
 import { t } from '../i18n/uk'
@@ -87,7 +88,7 @@ export function ChatPage() {
       <PageHeader
         title={data?.user.displayName ?? `@${username}`}
         back
-        action={data && <Link to={`/u/${username}`} viewTransition aria-label={t.nav.profile}><Avatar name={data.user.displayName} url={data.user.avatarUrl} size={40} /></Link>}
+        action={data && <><ModerationButton user={data.user} /><Link to={`/u/${username}`} viewTransition aria-label={t.nav.profile}><Avatar name={data.user.displayName} url={data.user.avatarUrl} size={40} /></Link></>}
       />
       {thread.isPending ? (
         <Skeleton className="mx-4 h-24" />
@@ -132,6 +133,7 @@ export function ChatPage() {
             </section>
           )}
           {data.status === 'outgoing' && <p className="px-8 py-4 text-center text-sm text-ink-muted">{t.chat.waiting}</p>}
+          {data.status === 'blocked' && <p className="px-8 py-4 text-center text-sm text-ink-muted">{t.chat.blocked}</p>}
           {data.status === 'none' && <p className="px-8 py-4 text-center text-sm text-ink-muted">{t.chat.firstHint}</p>}
           {(data.status === 'accepted' || (data.status === 'none' && unsent.length === 0)) && (
             <MessageInput

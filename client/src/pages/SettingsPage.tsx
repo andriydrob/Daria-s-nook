@@ -6,7 +6,7 @@ import { ApiError, setAccessToken } from '../api/client'
 import { endpoints } from '../api/endpoints'
 import { useAuth, useMe } from '../auth/AuthContext'
 import { Button } from '../components/Button'
-import { BellIcon, ChevronIcon, EyeIcon, GlobeIcon, KeyIcon, LockIcon, LogoutIcon, MailIcon, PaletteIcon, StarIcon, TargetIcon, TrashIcon, UsersIcon } from '../components/icons'
+import { BellIcon, BlockIcon, ChevronIcon, EyeIcon, GlobeIcon, KeyIcon, LockIcon, LogoutIcon, MailIcon, PaletteIcon, StarIcon, TargetIcon, TrashIcon, UsersIcon } from '../components/icons'
 import { PageHeader } from '../components/PageHeader'
 import { IconBadge, SettingsButton, SettingsGroup, SettingsLink, SettingsToggle } from '../components/Settings'
 import { Sheet } from '../components/Sheet'
@@ -90,6 +90,7 @@ export function SettingsPage() {
           {(settings.isPrivate || me.pendingRequests > 0) && (
             <SettingsLink to="/settings/requests" icon={<IconBadge color="#c8693f"><UsersIcon /></IconBadge>} label={t.settings.requests} value={me.pendingRequests || undefined} />
           )}
+          <SettingsLink to="/settings/blocked" icon={<IconBadge color="#7a6a5c"><BlockIcon /></IconBadge>} label={t.moderation.list} />
         </SettingsGroup>
 
         <SettingsGroup title={t.settings.account}>

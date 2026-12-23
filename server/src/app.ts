@@ -8,6 +8,7 @@ import type { Db } from './db/client.js'
 import { feedRoutes } from './feed/routes.js'
 import { ApiError, errorResponse } from './lib/errors.js'
 import { messageRoutes } from './messages/routes.js'
+import { moderationRoutes } from './moderation/routes.js'
 import { postRoutes } from './posts/routes.js'
 import { reviewRoutes } from './reviews/routes.js'
 import { pushRoutes } from './push/routes.js'
@@ -50,6 +51,7 @@ export function createApp(config: AppConfig) {
     .route('/shelf', shelfRoutes(config))
     .route('/reading', readingRoutes(config))
     .route('/', userRoutes(config)) // /me, /users/:username/...
+    .route('/', moderationRoutes(config)) // /me/blocks, /users/:username/block, /reports
     .route('/feed', feedRoutes(config))
     .route('/posts', postRoutes(config))
     .route('/messages', messageRoutes(config))

@@ -11,23 +11,23 @@ export function messageRoutes({ db, push }: AppConfig) {
     .get('/', async (c) => c.json(await listConversations(db, authUserId(c))))
     .get('/:username', async (c) => {
       const userId = authUserId(c)
-      return c.json(await getThread(db, userId, await findUserByUsername(db, c.req.param('username'))))
+      return c.json(await getThread(db, userId, await findUserByUsername(db, c.req.param('username'), userId)))
     })
     .post('/:username', async (c) => {
       const userId = authUserId(c)
       const message = await parseBody(c, messageSchema)
-      const other = await findUserByUsername(db, c.req.param('username'))
+      const other = await findUserByUsername(db, c.req.param('username'), userId)
       await sendMessage(db, push, userId, other, message)
       return c.json(await getThread(db, userId, other), 201)
     })
     .post('/:username/request', async (c) => {
       const userId = authUserId(c)
-      await answerChatRequest(db, userId, await findUserByUsername(db, c.req.param('username')), true)
+      await answerChatRequest(db, userId, await findUserByUsername(db, c.req.param('username'), userId), true)
       return c.body(null, 204)
     })
     .delete('/:username/request', async (c) => {
       const userId = authUserId(c)
-      await answerChatRequest(db, userId, await findUserByUsername(db, c.req.param('username')), false)
+      await answerChatRequest(db, userId, await findUserByUsername(db, c.req.param('username'), userId), false)
       return c.body(null, 204)
     })
 }

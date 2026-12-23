@@ -62,7 +62,7 @@ export function ProfileView({ username, action }: { username: string; action?: (
   }
   if (profile.isError) return <ErrorState error={profile.error} onRetry={() => profile.refetch()} />
 
-  const { user, stats, canSeeShelves } = profile.data
+  const { user, stats, canSeeShelves, isBlocked } = profile.data
   const goal = profile.data.isMe ? me?.settings.yearlyGoal : null
   const reading = shelf.data?.filter((i) => i.status === 'reading') ?? []
   const read = shelf.data?.filter((i) => i.status === 'read') ?? []
@@ -123,8 +123,8 @@ export function ProfileView({ username, action }: { username: string; action?: (
       {!canSeeShelves && (
         <section className="mx-5 flex flex-col items-center gap-2 rounded-card bg-surface p-6 text-center shadow-soft">
           <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-full bg-forest-soft text-forest"><LockIcon className="size-6" /></span>
-          <h2 className="text-lg font-semibold">{t.profile.privateTitle}</h2>
-          <p className="max-w-xs text-ink-muted">{t.profile.privateText}</p>
+          <h2 className="text-lg font-semibold">{isBlocked ? t.moderation.blockedTitle : t.profile.privateTitle}</h2>
+          <p className="max-w-xs text-ink-muted">{isBlocked ? t.moderation.blockedText : t.profile.privateText}</p>
         </section>
       )}
 

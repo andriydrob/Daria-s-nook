@@ -6,7 +6,7 @@ import { notifyMessage } from '../push/notify.js'
 import type { PushConfig } from '../push/send.js'
 import { findPost, selectPosts } from '../posts/service.js'
 import type { ChatStatus, Conversation, MessageThread } from '../shared/types.js'
-import { userLiteColumns, visibleTo } from '../users/service.js'
+import { assertNotBlocked, hasBlocked, notBlocked, userLiteColumns, visibleTo } from '../users/service.js'
 
 type ConversationRow = typeof conversations.$inferSelect
 
@@ -38,7 +38,7 @@ export async function listConversations(db: Db, userId: string): Promise<Convers
     .select({ chat: conversations, user: userLiteColumns })
     .from(conversations)
     .innerJoin(users, and(ne(users.id, userId), or(eq(users.id, conversations.requesterId), eq(users.id, conversations.recipientId))))
-    .where(or(eq(conversations.requesterId, userId), and(eq(conversations.recipientId, userId), ne(conversations.status, 'declined'))))
+    .where(and(or(eq(conversations.requesterId, userId), and(eq(conversations.recipientId, userId), ne(conversations.status, 'declined'))), notBlocked(userId)))
     .orderBy(desc(conversations.lastMessageAt))
     .limit(100)
   if (!rows.length) return []
@@ -70,6 +70,7 @@ export async function getThread(db: Db, userId: string, other: User): Promise<Me
   const status = statusFor(chat, userId)
   const { id, username, displayName, avatarUrl } = other
   const user = { id, username, displayName, avatarUrl }
+  if (await hasBlocked(db, userId, other.id)) return { user, status: 'blocked', messages: [] }
   if (!chat || status === 'none') return { user, status, messages: [] }
 
   // shortcut: the latest 200 messages, add "load earlier" when chats get longer
@@ -96,6 +97,7 @@ export async function getThread(db: Db, userId: string, other: User): Promise<Me
  */
 export async function sendMessage(db: Db, push: PushConfig | null, senderId: string, recipient: User, { id, body, postId }: { id?: string; body: string; postId?: string }) {
   if (senderId === recipient.id) throw new ApiError(400, 'cannot_message_self', 'Собі написати не вийде')
+  await assertNotBlocked(db, senderId, recipient.id)
   const post = postId ? await findPost(db, postId, senderId) : null
   const sent = await db.transaction(async (tx) => {
     const created = await tx.insert(conversations).values({ requesterId: senderId, recipientId: recipient.id }).onConflictDoNothing().returning({ id: conversations.id })

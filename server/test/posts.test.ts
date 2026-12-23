@@ -1,17 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BookDetails, Conversation, FeedItem, MessageThread, Page, Post, PostThread } from '../src/shared/types.js'
+import type { BookDetails, Conversation, FeedItem, MessageThread, Page, Post, PostThread, Profile, Review, UserLite } from '../src/shared/types.js'
+import { reports } from '../src/db/schema.js'
 import { createTestApp, json, signUp } from './testApp.js'
 
 type Auth = Record<string, string>
 type App = Awaited<ReturnType<typeof createTestApp>>['app']
 
 let app: App
+let db: Awaited<ReturnType<typeof createTestApp>>['db']
 let daria: Auth
 let max: Auth
 let olha: Auth
 
 beforeEach(async () => {
-  ;({ app } = await createTestApp())
+  ;({ app, db } = await createTestApp())
   daria = (await signUp(app, 'daria')).auth
   max = (await signUp(app, 'max')).auth
   olha = (await signUp(app, 'olha')).auth
@@ -132,6 +134,67 @@ describe('photos, bookmarks, forwarding', () => {
     await send(`/posts/${post.id}`, {}, olha, 'DELETE')
     expect(await seen()).toMatchObject({ body: '', post: null })
     expect((await send('/messages/daria', { body: ' ' }, max)).status).toBe(400)
+  })
+})
+
+describe('blocking and reports', () => {
+  it('hides two readers from each other everywhere, whoever blocked', async () => {
+    const book = (await (await send('/books', { title: 'Кобзар', authors: ['Тарас Шевченко'], description: null, firstPublishYear: 1840, coverUrl: null }, max)).json()) as BookDetails
+    await send(`/books/${book.id}/review`, { body: 'рецензія max' }, max, 'PUT')
+    await send('/users/max/follow', {}, daria)
+    await send('/users/daria/follow', {}, max)
+    await send('/messages/daria', { body: 'Привіт!' }, max)
+    const byMax = await write('допис max', max)
+    const byDaria = await write('допис daria', daria)
+    const byOlha = await write('допис olha', olha)
+    const maxReply = (await (await send(`/posts/${byOlha.id}/replies`, { body: 'відповідь max' }, max)).json()) as Post
+    const maxUnderDaria = (await (await send(`/posts/${byDaria.id}/replies`, { body: 'під дописом daria' }, max)).json()) as Post
+
+    expect((await send('/users/max/block', {}, daria)).status).toBe(204)
+
+    for (const [me, other, theirPost] of [[daria, 'max', byMax], [max, 'daria', byDaria]] as const) {
+      expect((await get<Page<Post>>('/feed/for-you', me)).items.map((p) => p.user.username)).not.toContain(other)
+      expect((await get<Page<Post>>('/feed?tab=friends', me)).items.map((p) => p.user.username)).not.toContain(other)
+      expect((await app.request(`/api/posts/${theirPost.id}`, { headers: me })).status).toBe(404)
+      expect(await get<UserLite[]>(`/users?q=${other}`, me)).toEqual([])
+      expect(await get<Conversation[]>('/messages', me)).toEqual([])
+      expect((await send(`/messages/${other}`, { body: 'агов' }, me)).status).toBeGreaterThanOrEqual(403)
+      expect((await send(`/users/${other}/follow`, {}, me)).status).toBeGreaterThanOrEqual(403)
+    }
+    expect(await get<Review[]>(`/books/${book.id}/reviews`, daria)).toEqual([])
+    expect((await get<PostThread>(`/posts/${byOlha.id}`, daria)).replies).toEqual([])
+    expect((await send(`/posts/${maxReply.id}/like`, {}, daria)).status).toBe(404)
+    expect((await get<PostThread>(`/posts/${byOlha.id}`, olha)).replies).toHaveLength(1) // others still see it
+    expect((await send(`/posts/${maxUnderDaria.id}`, {}, max, 'DELETE')).status).toBe(204) // your own words stay yours to delete
+
+    // The blocked one gets "no such reader"; the one who blocked sees whom to unblock
+    expect((await app.request('/api/users/daria', { headers: max })).status).toBe(404)
+    expect((await app.request('/api/messages/daria', { headers: max })).status).toBe(404)
+    expect(await get<Profile>('/users/max', daria)).toMatchObject({ isBlocked: true, canSeeShelves: false, isFollowing: false })
+    expect((await app.request('/api/users/max/shelf', { headers: daria })).status).toBe(403)
+    expect(await get<MessageThread>('/messages/max', daria)).toMatchObject({ status: 'blocked', messages: [] })
+    expect((await get<UserLite[]>('/me/blocks', daria)).map((u) => u.username)).toEqual(['max'])
+    expect(await get<UserLite[]>('/me/blocks', max)).toEqual([])
+
+    await send('/users/daria/block', {}, max, 'DELETE') // can't lift someone else's block
+    expect((await app.request('/api/users/daria', { headers: max })).status).toBe(404)
+    await send('/users/max/block', {}, daria, 'DELETE')
+    expect(await get<Profile>('/users/daria', max)).toMatchObject({ isBlocked: false, isFollowing: false })
+    expect(await get<Conversation[]>('/messages', daria)).toHaveLength(1)
+    expect((await send('/users/daria/block', {}, daria)).status).toBe(400)
+  })
+
+  it('stores a report with a copy of the post, once per complaint', async () => {
+    const post = await write('купи дешево', max)
+    expect((await send('/reports', { postId: post.id, reason: 'spam' }, daria)).status).toBe(204)
+    expect((await send('/reports', { postId: post.id, reason: 'abuse', details: 'ще й лається' }, daria)).status).toBe(204)
+    expect((await send('/reports', { username: 'max', reason: 'other' }, daria)).status).toBe(204)
+    await send(`/posts/${post.id}`, {}, max, 'DELETE')
+    const rows = await db.select().from(reports)
+    expect(rows).toHaveLength(2)
+    expect(rows.find((r) => r.postBody)).toMatchObject({ postId: null, postBody: 'купи дешево', reason: 'abuse', details: 'ще й лається' })
+    expect((await send('/reports', { reason: 'spam' }, daria)).status).toBe(400)
+    expect((await send('/reports', { username: 'daria', reason: 'spam' }, daria)).status).toBe(400)
   })
 })
 

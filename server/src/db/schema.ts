@@ -318,6 +318,42 @@ export const messages = pgTable(
   (t) => [index('messages_conversation_time_idx').on(t.conversationId, t.createdAt.desc())],
 ).enableRLS()
 
+/** Blocked = the two don't see each other anywhere, whoever blocked whom (see notBlocked in users/service.ts). */
+export const blocks = pgTable(
+  'blocks',
+  {
+    blockerId: userRef('blocker_id'),
+    blockedId: userRef('blocked_id'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.blockerId, t.blockedId] }),
+    index('blocks_blocked_idx').on(t.blockedId),
+    check('blocks_not_self', sql`${t.blockerId} <> ${t.blockedId}`),
+  ],
+).enableRLS()
+
+export const reportReason = pgEnum('report_reason', ['spam', 'abuse', 'explicit', 'other'])
+
+/** Complaints. shortcut: reviewed by hand in the Supabase table editor, build an admin screen when they become frequent */
+export const reports = pgTable(
+  'reports',
+  {
+    id: id(),
+    reporterId: uuid('reporter_id').references(() => users.id, { onDelete: 'set null' }),
+    reportedUserId: userRef('reported_user_id'),
+    postId: uuid('post_id').references(() => posts.id, { onDelete: 'set null' }), // null = about the person
+    // A copy: the author may delete the post before anyone looks
+    postBody: text('post_body'),
+    postImageUrl: text('post_image_url'),
+    reason: reportReason('reason').notNull(),
+    details: text('details'),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }), // set by hand once handled
+    createdAt: createdAt(),
+  },
+  (t) => [index('reports_reporter_idx').on(t.reporterId, t.reportedUserId)],
+).enableRLS()
+
 export type User = typeof users.$inferSelect
 
 /** Web Push subscriptions: one per device/browser where the reader allowed notifications. */
